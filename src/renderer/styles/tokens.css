@@ -1,6 +1,17 @@
 /* Apple-ontwerpsysteem: alle kleuren, maten en fonts staan hier (SPEC). */
+
+/* Inter (OFL-licentie, zie assets/fonts/Inter-LICENSE.txt), lokaal: geen CDN. */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: block;
+  src: url('../assets/fonts/InterVariable.woff2') format('woff2');
+}
+
 :root {
   --font-stack: -apple-system, 'SF Pro Text', 'Inter', system-ui, sans-serif;
+  --font-features: 'cv11', 'ss01';
 
   --space-1: 8px;
   --space-2: 16px;
@@ -28,13 +39,37 @@
 
   --size-button-height: 28px;
   --size-dialog-width: 520px;
+  --size-menubar: 32px;
+  --size-segment-height: 24px;
+  --size-icon-button: 28px;
+  --size-status-dot: 8px;
+  --size-dot: 4px;
+  --size-bar: 3px;
+  --size-sheet-width: 560px;
+  --size-upcoming-width: 760px;
+  --size-time-column: 120px;
+  --size-weeknr-column: 18px;
+  --size-weeknr-column-month: 28px;
+  --size-chip-height: 18px;
+  --miro-margin: 12px;
+
+  /* Jaarweergave schaalt mee met de maandkaart (container query-eenheden),
+     zodat 12 maanden altijd zonder scrollen passen. */
+  --year-day-circle: min(22px, 9.5cqh, 11.5cqw);
+  --year-day-font: min(var(--font-size-day), 5.6cqh, 6.6cqw);
+  --year-small-font: min(var(--font-size-label), 4.8cqh, 5.6cqw);
+  --year-month-title: min(var(--font-size-heading), 8cqh, 9.5cqw);
 
   --shadow-float: 0 10px 30px rgba(0, 0, 0, 0.12);
   --glass-filter: blur(30px) saturate(180%);
 
   --ease: cubic-bezier(0.25, 0.1, 0.25, 1);
   --duration: 250ms;
+  --duration-fast: 200ms;
+  --duration-miro: 300ms;
   --scale-enter: 0.96;
+  --sheet-offset: 24px;
+  --opacity-past: 0.4;
 }
 
 :root[data-theme='light'] {
@@ -51,6 +86,14 @@
   --color-on-accent: #ffffff;
   --color-fill-secondary: rgba(0, 0, 0, 0.05);
   --color-button-secondary: rgba(0, 0, 0, 0.06);
+  --color-panel-solid: rgba(255, 255, 255, 0.94);
+  --color-card: #ffffff;
+  --color-weekend: rgba(0, 0, 0, 0.022);
+  --color-segment-active: #ffffff;
+  --color-backdrop: rgba(0, 0, 0, 0.18);
+  --color-hover: rgba(0, 0, 0, 0.05);
+  --shadow-segment: 0 1px 2px rgba(0, 0, 0, 0.12), 0 0 0 0.5px rgba(0, 0, 0, 0.06);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04);
 }
 
 :root[data-theme='dark'] {
@@ -67,4 +110,12 @@
   --color-on-accent: #ffffff;
   --color-fill-secondary: rgba(255, 255, 255, 0.06);
   --color-button-secondary: rgba(255, 255, 255, 0.12);
+  --color-panel-solid: rgba(44, 44, 46, 0.96);
+  --color-card: #2c2c2e;
+  --color-weekend: rgba(255, 255, 255, 0.03);
+  --color-segment-active: #636366;
+  --color-backdrop: rgba(0, 0, 0, 0.4);
+  --color-hover: rgba(255, 255, 255, 0.07);
+  --shadow-segment: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-card: none;
 }

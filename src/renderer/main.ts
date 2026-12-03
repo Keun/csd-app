@@ -3,32 +3,31 @@ import './styles/base.css';
 import './styles/components.css';
 import { resolveTheme } from '../shared/theme';
 import type { ConfigState } from '../shared/types';
+import { mountApp } from './app';
 import { renderConfigError } from './components/config-error';
 
 const root = document.getElementById('app') as HTMLElement;
 
-// Direct een thema zetten (geen flits), daarna het oordeel van het hoofdproces volgen.
+// Direct een thema zetten (geen flits); de app volgt daarna de config.
 document.documentElement.dataset.theme = resolveTheme('auto');
 
-async function applyTheme(): Promise<void> {
-  const info = await window.piPlanner.getAppInfo();
-  document.documentElement.dataset.theme = info.theme;
-}
+let unmount: (() => void) | null = null;
 
 async function retry(): Promise<void> {
   await window.piPlanner.reloadConfig();
 }
 
 function render(state: ConfigState): void {
-  void applyTheme();
+  unmount?.();
+  unmount = null;
   if (!state.ok) {
+    document.documentElement.dataset.theme = resolveTheme('auto');
     root.replaceChildren(
       renderConfigError({ path: state.path, errors: state.errors, onRetry: retry }),
     );
     return;
   }
-  // De planning en Miro volgen in fase 4 en 5.
-  root.replaceChildren();
+  unmount = mountApp(root, state.config);
 }
 
 window.piPlanner.onConfigChanged(render);

@@ -1,0 +1,7 @@
+node_modules/
+dist/
+config.json
+cache.json
+*.log
+.DS_Store
+/Bouwspecificatie*.md

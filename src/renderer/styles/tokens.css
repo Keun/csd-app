@@ -1,0 +1,42 @@
+/* Apple-ontwerpsysteem: alle kleuren, maten en fonts staan hier (SPEC). */
+:root {
+  --font-stack: -apple-system, 'SF Pro Text', 'Inter', system-ui, sans-serif;
+
+  --space-1: 8px;
+  --space-2: 16px;
+  --space-3: 24px;
+  --space-4: 32px;
+
+  --radius-button: 8px;
+  --radius-card: 12px;
+  --radius-sheet: 20px;
+
+  --ease: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --duration: 250ms;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --color-window-bg: #f5f5f7;
+  --color-panel: rgba(255, 255, 255, 0.72);
+  --color-text: #1d1d1f;
+  --color-text-secondary: #6e6e73;
+  --color-separator: rgba(0, 0, 0, 0.08);
+  --color-accent: #007aff;
+  --color-red: #ff3b30;
+  --color-orange: #ff9500;
+  --color-green: #34c759;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-window-bg: #1c1c1e;
+  --color-panel: rgba(44, 44, 46, 0.72);
+  --color-text: #f5f5f7;
+  --color-text-secondary: #98989d;
+  --color-separator: rgba(255, 255, 255, 0.1);
+  --color-accent: #0a84ff;
+  --color-red: #ff453a;
+  --color-orange: #ff9f0a;
+  --color-green: #30d158;
+}

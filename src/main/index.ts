@@ -1,9 +1,10 @@
-import { app, BrowserWindow, powerSaveBlocker, session, ipcMain } from 'electron';
+import { app, BrowserWindow, ipcMain, powerMonitor, powerSaveBlocker, session } from 'electron';
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { resolveTheme, WINDOW_BACKGROUND } from '../shared/theme';
 import type { IpcEventChannel, IpcInvokeChannel } from '../shared/ipc';
 import type { AppInfo, Config, ConfigState } from '../shared/types';
+import { CalendarService, fetchIcs, fileCache } from './calendar';
 import { ensureConfigFile, loadConfigFile, toPublicConfig } from './config';
 import { runSmokeChecks } from './smoke';
 
@@ -17,6 +18,11 @@ app.commandLine.appendSwitch('enable-gpu-rasterization');
 app.commandLine.appendSwitch('disable-features', 'Translate');
 app.commandLine.appendSwitch('no-default-browser-check');
 
+// Aparte gebruikersmap voor tests (config/cache), zodat de echte niet geraakt wordt.
+if (process.env.PI_PLANNER_USER_DATA) {
+  app.setPath('userData', resolve(process.env.PI_PLANNER_USER_DATA));
+}
+
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 }
@@ -24,9 +30,35 @@ if (!app.requestSingleInstanceLock()) {
 let mainWindow: BrowserWindow | null = null;
 let config: Config | null = null;
 let configState: ConfigState;
+let calendar: CalendarService | null = null;
 
-function handle(channel: IpcInvokeChannel, fn: () => unknown): void {
-  ipcMain.handle(channel, fn);
+function handle(channel: IpcInvokeChannel, fn: (...args: unknown[]) => unknown): void {
+  ipcMain.handle(channel, (_event, ...args: unknown[]) => fn(...args));
+}
+
+function log(message: string): void {
+  // Logbestand met rotatie volgt in fase 7. Nooit links loggen.
+  console.log(`[pi-planner] ${new Date().toISOString()} ${message}`);
+}
+
+/** (Her)start de kalendermotor met de huidige config. */
+function startCalendar(): void {
+  calendar?.stop();
+  calendar = null;
+  if (!config) return;
+  calendar = new CalendarService(config, {
+    fetchText: fetchIcs,
+    ...fileCache(join(app.getPath('userData'), 'cache.json')),
+    now: () => Date.now(),
+    log,
+  });
+  calendar.onEventsUpdated((revision) => send('calendar:events-updated', revision));
+  calendar.onStatus((status) => send('calendar:sync-status', status));
+  calendar.start();
+}
+
+function isYear(v: unknown): v is number {
+  return typeof v === 'number' && Number.isInteger(v) && v >= 1970 && v <= 2200;
 }
 
 function send(channel: IpcEventChannel, value: unknown): void {
@@ -116,9 +148,22 @@ app.whenReady().then(() => {
   handle('config:get', () => configState);
   handle('config:reload', () => {
     configState = loadConfig();
+    startCalendar();
     send('config:changed', configState);
     return configState;
   });
+  handle('calendar:get-events', (year) => {
+    if (!isYear(year)) throw new Error('Ongeldig jaar');
+    return calendar?.getEvents(year) ?? [];
+  });
+  handle('calendar:get-status', () => calendar?.getStatus() ?? null);
+  handle('calendar:refresh', async () => {
+    await calendar?.syncNow();
+  });
+
+  startCalendar();
+  // Na sluimerstand kunnen timers stil hebben gestaan.
+  powerMonitor.on('resume', () => calendar?.handleResume());
 
   powerSaveBlocker.start('prevent-display-sleep');
   mainWindow = createWindow();

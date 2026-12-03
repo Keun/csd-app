@@ -1,0 +1,13 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Pi Planner//Testfixture//NL
+BEGIN:VEVENT
+UID:crlf@test
+DTSTAMP:20260101T000000Z
+DTSTART:20260505T080000Z
+DTEND:20260505T090000Z
+SUMMARY:Een hele lange titel die over meerdere regels is gevouwen zoals Goo
+ gle dat doet
+DESCRIPTION:Regel een\nRegel twee\, met komma
+END:VEVENT
+END:VCALENDAR

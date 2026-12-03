@@ -1,0 +1,8 @@
+{
+  "icalUrls": ["webcal://example.org/cal.ics", "geen-link"],
+  "refreshMinute": 10,
+  "timezone": "Europe/Amsterdm",
+  "miroWidthPercent": 95,
+  "shutdownShortcut": "Shift+Q",
+  "theme": "dark"
+}

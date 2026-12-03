@@ -1,5 +1,6 @@
 // Start de gebouwde app, laat src/main/smoke.ts controles uitvoeren in de
-// echte renderer en print het resultaat. Gebruik: npm run smoke
+// echte renderer en print het resultaat.
+// Gebruik: npm run smoke [-- --config=pad/naar/config.json]
 import { spawn } from 'node:child_process';
 import { resolve } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -8,7 +9,9 @@ import electronPath from 'electron';
 const root = resolve(import.meta.dirname, '..');
 const shot = process.env.SMOKE_SCREENSHOT ?? resolve(tmpdir(), 'pi-planner-smoke.png');
 
-const child = spawn(electronPath, ['.', '--windowed'], {
+const configArg = process.argv.find((a) => a.startsWith('--config='));
+
+const child = spawn(electronPath, ['.', '--windowed', ...(configArg ? [configArg] : [])], {
   cwd: root,
   env: { ...process.env, PI_PLANNER_SMOKE: shot, DRY_RUN: '1' },
 });

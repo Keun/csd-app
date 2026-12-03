@@ -1,0 +1,13 @@
+{
+  "icalUrls": ["https://calendar.google.com/calendar/ical/.../basic.ics"],
+  "refreshMinutes": 5,
+  "timezone": "Europe/Amsterdam",
+  "locale": "nl-NL",
+  "miroBoardUrl": "https://miro.com/app/board/XXXXXXXX=/",
+  "miroWidthPercent": 50,
+  "miroVisibleOnStart": true,
+  "shutdownShortcut": "Control+Alt+Q",
+  "theme": "auto",
+  "calendarColors": ["#0A84FF", "#FF9F0A", "#30D158"],
+  "reduceEffects": "auto"
+}

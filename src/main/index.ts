@@ -1,7 +1,10 @@
 import { app, BrowserWindow, powerSaveBlocker, session, ipcMain } from 'electron';
-import { join } from 'node:path';
+import { existsSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { resolveTheme, WINDOW_BACKGROUND } from '../shared/theme';
-import type { AppInfo, IpcChannel } from '../shared/ipc';
+import type { IpcEventChannel, IpcInvokeChannel } from '../shared/ipc';
+import type { AppInfo, Config, ConfigState } from '../shared/types';
+import { ensureConfigFile, loadConfigFile, toPublicConfig } from './config';
 import { runSmokeChecks } from './smoke';
 
 const argv = process.argv;
@@ -19,13 +22,57 @@ if (!app.requestSingleInstanceLock()) {
 }
 
 let mainWindow: BrowserWindow | null = null;
+let config: Config | null = null;
+let configState: ConfigState;
 
-function handle(channel: IpcChannel, fn: () => unknown): void {
+function handle(channel: IpcInvokeChannel, fn: () => unknown): void {
   ipcMain.handle(channel, fn);
 }
 
+function send(channel: IpcEventChannel, value: unknown): void {
+  mainWindow?.webContents.send(channel, value);
+}
+
+/**
+ * Waar config.json staat: --config=<pad> of PI_PLANNER_CONFIG; in
+ * ontwikkelmodus ./config.json als die bestaat; anders de gebruikersmap van de
+ * app (~/.config/pi-planner op de Pi), aangemaakt uit config.example.json.
+ */
+function resolveConfigPath(): string {
+  const fromArg = argv.find((a) => a.startsWith('--config='))?.slice('--config='.length);
+  const explicit = fromArg ?? process.env.PI_PLANNER_CONFIG;
+  if (explicit) return resolve(explicit);
+  const projectConfig = join(app.getAppPath(), 'config.json');
+  if (isDev && existsSync(projectConfig)) return projectConfig;
+  const path = join(app.getPath('userData'), 'config.json');
+  ensureConfigFile(path, join(app.getAppPath(), 'config.example.json'));
+  return path;
+}
+
+function loadConfig(): ConfigState {
+  let path = '';
+  try {
+    path = resolveConfigPath();
+  } catch (e) {
+    config = null;
+    const message = `De instellingen konden niet worden aangemaakt (${(e as Error).message}).`;
+    return { ok: false, path, errors: [{ field: null, message }] };
+  }
+  const result = loadConfigFile(path);
+  if (result.ok) {
+    config = result.config;
+    return { ok: true, path, config: toPublicConfig(result.config) };
+  }
+  config = null;
+  return { ok: false, path, errors: result.errors };
+}
+
+function currentTheme() {
+  return resolveTheme(config?.theme ?? 'auto');
+}
+
 function createWindow(): BrowserWindow {
-  const theme = resolveTheme('auto');
+  const theme = currentTheme();
   const win = new BrowserWindow({
     width: 1920,
     height: 1080,
@@ -64,7 +111,14 @@ app.whenReady().then(() => {
   // De kalender-UI heeft geen browserrechten nodig (camera, meldingen, ...).
   session.defaultSession.setPermissionRequestHandler((_wc, _perm, callback) => callback(false));
 
-  handle('app:get-info', (): AppInfo => ({ isDev, theme: resolveTheme('auto') }));
+  configState = loadConfig();
+  handle('app:get-info', (): AppInfo => ({ isDev, theme: currentTheme() }));
+  handle('config:get', () => configState);
+  handle('config:reload', () => {
+    configState = loadConfig();
+    send('config:changed', configState);
+    return configState;
+  });
 
   powerSaveBlocker.start('prevent-display-sleep');
   mainWindow = createWindow();

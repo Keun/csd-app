@@ -11,8 +11,30 @@
   --radius-card: 12px;
   --radius-sheet: 20px;
 
+  --font-mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, monospace;
+  --font-size-title: 34px;
+  --font-weight-title: 700;
+  --font-size-heading: 17px;
+  --font-weight-heading: 600;
+  --font-size-day: 13px;
+  --font-weight-day: 500;
+  --font-size-body: 13px;
+  --font-weight-body: 400;
+  --font-size-label: 11px;
+  --font-weight-label: 500;
+  --letter-spacing-label: 0.06em;
+  --letter-spacing-title: -0.02em;
+  --line-height-body: 1.45;
+
+  --size-button-height: 28px;
+  --size-dialog-width: 520px;
+
+  --shadow-float: 0 10px 30px rgba(0, 0, 0, 0.12);
+  --glass-filter: blur(30px) saturate(180%);
+
   --ease: cubic-bezier(0.25, 0.1, 0.25, 1);
   --duration: 250ms;
+  --scale-enter: 0.96;
 }
 
 :root[data-theme='light'] {
@@ -26,6 +48,9 @@
   --color-red: #ff3b30;
   --color-orange: #ff9500;
   --color-green: #34c759;
+  --color-on-accent: #ffffff;
+  --color-fill-secondary: rgba(0, 0, 0, 0.05);
+  --color-button-secondary: rgba(0, 0, 0, 0.06);
 }
 
 :root[data-theme='dark'] {
@@ -39,4 +64,7 @@
   --color-red: #ff453a;
   --color-orange: #ff9f0a;
   --color-green: #30d158;
+  --color-on-accent: #ffffff;
+  --color-fill-secondary: rgba(255, 255, 255, 0.06);
+  --color-button-secondary: rgba(255, 255, 255, 0.12);
 }

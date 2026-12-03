@@ -9,6 +9,10 @@ import { writeFileSync } from 'node:fs';
 export async function runSmokeChecks(win: BrowserWindow, screenshotPath: string): Promise<void> {
   await new Promise<void>((resolve) => win.webContents.once('did-finish-load', () => resolve()));
   await new Promise((resolve) => setTimeout(resolve, 500));
+  // Wachten tot in-animaties klaar zijn, anders is de schermafdruk half doorzichtig.
+  await win.webContents.executeJavaScript(
+    'Promise.all(document.getAnimations().map((a) => a.finished)).then(() => true)',
+  );
 
   const result: unknown = await win.webContents.executeJavaScript(`(() => {
     let evalBlocked = false;
@@ -24,6 +28,7 @@ export async function runSmokeChecks(win: BrowserWindow, screenshotPath: string)
       evalBlocked,
       theme: document.documentElement.dataset.theme,
       bodyBackground: getComputedStyle(document.body).backgroundColor,
+      visibleText: document.body.innerText.trim().slice(0, 2000),
     };
   })()`);
 

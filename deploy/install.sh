@@ -153,11 +153,23 @@ esac
 case "$compositor" in
   labwc)
     file="$HOME/.config/labwc/autostart"
+    system_file=/etc/xdg/labwc/autostart
     mkdir -p "$(dirname "$file")"
-    # Een eigen autostart vervangt die van het systeem (paneel, bureaublad):
-    # begin daarom met een kopie ervan.
-    if [ ! -f "$file" ] && [ -f /etc/xdg/labwc/autostart ]; then
-      cp /etc/xdg/labwc/autostart "$file"
+    # Draait labwc met -m (--merge-config, zoals op Raspberry Pi OS Trixie), dan
+    # voert hij de systeem-autostart (paneel, bureaublad) óók uit en hoort hier
+    # alleen onze regel. Zonder -m vervangt dit bestand die van het systeem:
+    # begin dan met een kopie ervan.
+    if pgrep -a labwc | grep -qE -- '(^| )(-m|--merge-config)( |$)' ||
+      grep -qsE 'labwc .*(-m|--merge-config)' /usr/bin/labwc-pi; then
+      if [ -f "$file" ] && [ -f "$system_file" ]; then
+        # Herstel: eerder gekopieerde systeemregels weghalen (anders alles dubbel).
+        tmp="$(mktemp)"
+        grep -vxF -f "$system_file" "$file" >"$tmp" || true
+        cat "$tmp" >"$file"
+        rm -f "$tmp"
+      fi
+    elif [ ! -f "$file" ] && [ -f "$system_file" ]; then
+      cp "$system_file" "$file"
     fi
     if ! grep -qsF "$START_SCRIPT" "$file"; then
       printf '%s &\n' "$START_SCRIPT" >>"$file"

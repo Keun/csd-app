@@ -8,7 +8,7 @@ import {
   session,
   type WebContents,
 } from 'electron';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { resolveTheme, WINDOW_BACKGROUND } from '../shared/theme';
 import type { IpcEventChannel, IpcInvokeChannel } from '../shared/ipc';
@@ -19,6 +19,7 @@ import { ExcelAgendaService, nodeExcelDeps } from './excel-agenda';
 import { ensureConfigFile, loadConfigFile, toPublicConfig } from './config';
 import { parseShortcut } from '../shared/shortcut';
 import { matchShortcut } from './keys';
+import { clearMarker, decideGpu, GPU_FAILURES_TO_REMEMBER, markerExists, writeMarker } from './gpu';
 import { createLogger, logDirectory } from './logger';
 import { isDryRun, powerOff, runCommand } from './power';
 import { MiroPanel } from './miro';
@@ -34,28 +35,32 @@ app.commandLine.appendSwitch('enable-gpu-rasterization');
 app.commandLine.appendSwitch('disable-features', 'Translate');
 app.commandLine.appendSwitch('no-default-browser-check');
 
-// Grafisch op de Raspberry Pi (Linux arm64). De V3D-chip kan OpenGL ES 3.1,
-// maar desktop-OpenGL maar tot 2.1. ANGLE gebruikt op Linux standaard
-// desktop-OpenGL en kan dan geen ES 3.0-context maken ("eglCreateContext ES 3.0
-// failed", daarna "GPU process isn't usable"). Daarom ANGLE bovenop GLES.
-// Vangnet: PI_PLANNER_GPU=off (zet start.sh na herhaalde crashes) tekent
-// zonder hardwareversnelling.
-const gpuOff = process.env.PI_PLANNER_GPU === 'off' || argv.includes('--gpu-off');
-/** Exit-code voor start.sh: "opnieuw starten zonder hardwareversnelling". */
-const EXIT_GPU_FALLBACK = 75;
-/** Na zoveel mislukte GPU-processen geven we de GPU op. */
-const GPU_FAILURES_BEFORE_FALLBACK = 3;
-const piGraphics = process.platform === 'linux' && process.arch === 'arm64';
-if (gpuOff) {
-  app.disableHardwareAcceleration();
-} else if (piGraphics) {
-  app.commandLine.appendSwitch('use-angle', 'gles');
-}
-
 // Aparte gebruikersmap voor tests (config/cache), zodat de echte niet geraakt wordt.
 if (process.env.PI_PLANNER_USER_DATA) {
   app.setPath('userData', resolve(process.env.PI_PLANNER_USER_DATA));
 }
+
+// Grafisch (zie gpu.ts). Op de Pi ANGLE op OpenGL ES; werkte de GPU eerder
+// niet, dan meteen zonder hardwareversnelling (geen foutmeldingen bij elke start).
+const gpu = decideGpu({
+  env: process.env,
+  argv,
+  platform: process.platform,
+  arch: process.arch,
+  markerExists: markerExists(app.getPath('userData')),
+});
+if (gpu.clearMarker) clearMarker(app.getPath('userData'));
+if (gpu.off) {
+  app.disableHardwareAcceleration();
+  // Ook geen hardware-videodecodering proberen (vaInitialize-meldingen).
+  app.commandLine.appendSwitch('disable-accelerated-video-decode');
+} else if (gpu.angleGles) {
+  app.commandLine.appendSwitch('use-angle', 'gles');
+}
+/** Exit-code voor start.sh: "opnieuw starten zonder hardwareversnelling". */
+const EXIT_GPU_FALLBACK = 75;
+/** Na zoveel mislukte GPU-processen meteen opnieuw starten zonder GPU. */
+const GPU_FAILURES_BEFORE_RESTART = 3;
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -223,6 +228,16 @@ function loadConfig(): ConfigState {
   return { ok: false, path, errors: result.errors };
 }
 
+/** " (abc1234)": de git-commit die install.sh heeft gebouwd, als bekend. */
+function buildVersion(): string {
+  try {
+    const commit = readFileSync(join(__dirname, '..', 'versie.txt'), 'utf8').trim();
+    return /^[0-9a-f]{4,40}$/.test(commit) ? ` (${commit})` : '';
+  } catch {
+    return '';
+  }
+}
+
 function currentTheme() {
   return resolveTheme(config?.theme ?? 'auto');
 }
@@ -288,10 +303,9 @@ function createWindow(): BrowserWindow {
 
 app.whenReady().then(() => {
   log(
-    `Pi Planner ${app.getVersion()} gestart${dryRun ? ' (proefmodus: niet echt uitzetten)' : ''}`,
+    `Pi Planner ${app.getVersion()}${buildVersion()} gestart${dryRun ? ' (proefmodus: niet echt uitzetten)' : ''}`,
   );
-  if (gpuOff) log('Grafisch: zonder hardwareversnelling (PI_PLANNER_GPU=off)');
-  else if (piGraphics) log('Grafisch: ANGLE op OpenGL ES (Raspberry Pi)');
+  log(`Grafisch: ${gpu.reason}`);
   // De kalender-UI heeft geen browserrechten nodig (camera, meldingen, ...).
   session.defaultSession.setPermissionRequestHandler((_wc, _perm, callback) => callback(false));
   // Geen standaardmenu: dat bevat sneltoetsen als Ctrl+R (pagina herladen) en
@@ -346,16 +360,21 @@ app.whenReady().then(() => {
   }
 });
 
-// Faalt het GPU-proces steeds (de grafische chip kan geen OpenGL ES 3.0, zoals
-// op een Pi 3)? Dan opnieuw starten zonder hardwareversnelling: via start.sh
-// met een eigen exit-code, anders door de app zelf.
+// Faalt het GPU-proces (de grafische chip kan geen OpenGL ES 3.0, zoals op
+// een Pi 3)? Na 2 keer onthouden: volgende starts meteen zonder GPU. Na 3 keer
+// nu opnieuw starten zonder GPU: via start.sh met een eigen exit-code, anders
+// door de app zelf.
 let gpuFailures = 0;
 app.on('child-process-gone', (_event, details) => {
   if (details.type !== 'GPU') return;
   log(`GPU-proces gestopt (${details.reason}, code ${details.exitCode})`);
-  if (gpuOff || details.reason === 'clean-exit') return;
+  if (!gpu.rememberFailures || details.reason === 'clean-exit') return;
   gpuFailures++;
-  if (gpuFailures < GPU_FAILURES_BEFORE_FALLBACK) return;
+  if (gpuFailures === GPU_FAILURES_TO_REMEMBER) {
+    const ok = writeMarker(app.getPath('userData'), `${details.reason}, code ${details.exitCode}`);
+    if (ok) log('GPU werkt niet op deze Pi: voortaan meteen zonder hardwareversnelling');
+  }
+  if (gpuFailures < GPU_FAILURES_BEFORE_RESTART) return;
   log('GPU werkt niet: opnieuw starten zonder hardwareversnelling');
   quitting = true;
   if (process.env.PI_PLANNER_SUPERVISED === '1') {

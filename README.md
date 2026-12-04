@@ -148,10 +148,14 @@ sudo reboot
   meldt dan wat er mis is.
 - **Netwerkmap niet te vinden**: probeer het IP-adres van de Pi
   (`hostname -I`), bijv. `smb://192.168.1.20/Jaarplanning`.
-- **"GPU process isn't usable" in `console.log`**: de app gebruikt op de Pi
-  OpenGL ES via ANGLE (`--use-angle=gles`). Lukt dat niet, dan start
-  `start.sh` hem na twee mislukte pogingen vanzelf zonder hardwareversnelling
-  (zie `app.log`). Handmatig: `PI_PLANNER_GPU=off ~/pi-planner/deploy/start.sh`.
+- **GPU-foutmeldingen in `console.log`** (`eglCreateContext ES 3.0 failed`):
+  de grafische chip van deze Pi kan geen OpenGL ES 3.0. De app onthoudt dat
+  (bestand `~/.config/pi-planner/gpu-uit`) en start voortaan meteen zonder
+  hardwareversnelling; de meldingen verdwijnen dan na de volgende start.
+  Opnieuw proberen: `PI_PLANNER_GPU=on ~/pi-planner/deploy/start.sh &`.
+- **Draait de Pi de nieuwste versie?** Na "Pi Planner … gestart" in `app.log`
+  staat de gebouwde versie (git-commit). Na `git pull` altijd
+  `bash deploy/install.sh` draaien, anders blijft de oude versie staan.
 - **Hapert op een Pi 4**: zet `"reduceEffects": true`.
 
 ## Ontwikkelen

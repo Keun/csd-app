@@ -89,6 +89,8 @@ for required in "$APP_DIR/dist/main/index.js" "$APP_DIR/dist/renderer/index.html
   "$APP_DIR/node_modules/electron/dist/electron"; do
   [ -e "$required" ] || fail "Na het bouwen ontbreekt $required."
 done
+# Welke versie is gebouwd? (komt in het logboek van de app)
+git -C "$APP_DIR" rev-parse --short HEAD >"$APP_DIR/dist/versie.txt" 2>/dev/null || true
 # Electron gebruikt op Linux de chrome-sandbox-helper; die moet van root zijn
 # met de setuid-bit (anders start Electron niet als user namespaces uit staan).
 sandbox="$APP_DIR/node_modules/electron/dist/chrome-sandbox"

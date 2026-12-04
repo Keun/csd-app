@@ -42,6 +42,19 @@ const windowed = argv.includes('--windowed') || isDev;
 app.commandLine.appendSwitch('disable-features', 'Translate');
 app.commandLine.appendSwitch('no-default-browser-check');
 
+// Op de Raspberry Pi draait alleen de website (browsermodus, start-web.sh):
+// de Electron-app stopt daar meteen. Toch proberen: PI_PLANNER_ALLOW_ELECTRON=1.
+if (
+  process.platform === 'linux' &&
+  piModel().startsWith('Raspberry Pi') &&
+  process.env.PI_PLANNER_ALLOW_ELECTRON !== '1'
+) {
+  process.stderr.write(
+    'Pi Planner: de Electron-app draait niet op de Raspberry Pi. Gebruik deploy/start-web.sh (http://localhost:8765).\n',
+  );
+  process.exit(0);
+}
+
 // Aparte gebruikersmap voor tests (config/cache), zodat de echte niet geraakt wordt.
 if (process.env.PI_PLANNER_USER_DATA) {
   app.setPath('userData', resolve(process.env.PI_PLANNER_USER_DATA));

@@ -40,17 +40,18 @@ rechts een bedienbaar Miro-bord. Met **Ctrl+Alt+Q** zet je de Pi netjes uit.
 
 3. Herstart: `sudo reboot`. De kalender opent daarna vanzelf schermvullend in Firefox.
 
-### Browsermodus (standaard) of Electron-app
+### Alleen de website op de Pi
 
-Standaard draait de kalender in **Firefox** (browsermodus): `deploy/start-web.sh`
+Op de Pi draait de kalender als website in **Firefox**: `deploy/start-web.sh`
 start een kleine server (`node dist/main/web.js`) op `http://localhost:8765` en
 opent die pagina in Firefox-kioskmodus. Dit werkt ook op een Pi 3.
 
+- De Electron-app start op de Pi niet meer: install.sh haalt oude
+  autostartregels en het Electron-programma weg, `deploy/start.sh` start ook
+  de website, en de Electron-app stopt op een Raspberry Pi meteen.
 - Andere poort: zet `PI_PLANNER_PORT` (in de omgeving van start-web.sh).
 - De server luistert alleen op de Pi zelf (127.0.0.1), niet op het netwerk.
-- Miro werkt alleen in de Electron-app. Die installeer je met
-  `PI_PLANNER_MODE=electron bash deploy/install.sh`; log dan eenmalig in bij
-  Miro in het rechterpaneel.
+- Geen Miro op de Pi (dat kan alleen in de Electron-app op een computer).
 - Op je eigen computer proberen: `npm run web` en open `http://localhost:8765`.
 
 ### Wat install.sh doet
@@ -60,7 +61,7 @@ opent die pagina in Firefox-kioskmodus. Dit werkt ook op een Pi 3.
 3. `npm ci` en `npm run build`.
 4. Automatisch inloggen op het bureaublad en schermbeveiliging uit (`raspi-config`).
 5. Maakt `~/.config/pi-planner/config.json` aan (als die nog niet bestaat).
-6. Autostart via het bureaublad (labwc, wayfire of LXDE), die `deploy/start.sh` start.
+6. Autostart via het bureaublad (labwc, wayfire of LXDE), die `deploy/start-web.sh` start.
 7. Uitzetten zonder wachtwoord: als polkit het niet al toestaat, een sudoers-regel
    die alleen `systemctl poweroff` toestaat (`/etc/sudoers.d/010-pi-planner-poweroff`).
 8. Netwerkmap **Jaarplanning** (`~/Jaarplanning`) via Samba.
@@ -102,8 +103,7 @@ Log in met de gebruikersnaam van de Pi en het Samba-wachtwoord uit de installati
 | Esc                            | Sluit een sheet of het afsluitvenster (in Miro: selectie opheffen) |
 
 _Sluit app_ brengt je naar het bureaublad (voor onderhoud). De app start weer
-na een herstart, of met `~/pi-planner/deploy/start-web.sh &` (Electron-app:
-`deploy/start.sh`).
+na een herstart, of met `~/pi-planner/deploy/start-web.sh &`.
 
 ## Instellingen
 
@@ -152,8 +152,7 @@ sudo reboot
 ## Problemen oplossen
 
 - **Logboek**: `~/.local/state/pi-planner/app.log` (bij 5 MB naar `app.log.1`).
-  Browsermodus: ook `server.log` en `firefox.log`; Electron-app: `console.log`,
-  allemaal in dezelfde map. Via SSH:
+  Ook `server.log` en `firefox.log` in dezelfde map. Via SSH:
   `tail -f ~/.local/state/pi-planner/app.log`
 - **Miro laadt niet**: het paneel toont de reden en probeert het vanzelf
   opnieuw. Inloggen met Google/Microsoft lukt niet? Log in met e-mail en
@@ -164,20 +163,8 @@ sudo reboot
   meldt dan wat er mis is.
 - **Netwerkmap niet te vinden**: probeer het IP-adres van de Pi
   (`hostname -I`), bijv. `smb://192.168.1.20/Jaarplanning`.
-- **GPU-foutmeldingen in `console.log`** (`eglCreateContext ES 3.0 failed`):
-  de grafische chip van deze Pi kan geen OpenGL ES 3.0. De app onthoudt dat
-  (bestand `~/.config/pi-planner/gpu-uit`) en start voortaan meteen zonder
-  hardwareversnelling; de meldingen verdwijnen dan na de volgende start.
-  Opnieuw proberen: `PI_PLANNER_GPU=on ~/pi-planner/deploy/start.sh &`.
-- **Wit scherm op een Pi 3**: Chromium-hulpprocessen (netwerkdienst, GPU-proces)
-  stoppen daar direct ("Network service crashed", code 5). De app draait op een
-  Pi 3 daarom de netwerkdienst in de app zelf en het GPU-proces zonder eigen
-  sandbox; de kalenderweergave blijft in de sandbox. Laadt de kalender toch
-  niet, dan herlaadt de app hem vanzelf (maximaal 3 keer) en staat de reden in
-  `app.log`. Testen met sandbox: `PI_PLANNER_HELPER_SANDBOX=on`.
-- **Start nog de Electron-app?** `deploy/start.sh` start sinds de browsermodus
-  ook gewoon Firefox, tenzij `~/.config/pi-planner/modus` "electron" bevat. Draai
-  `bash deploy/install.sh` om oude autostart-bestanden op te ruimen.
+- **Start nog de Electron-app?** Draai `bash deploy/install.sh`: dat stopt
+  Electron, haalt het programma weg en ruimt oude autostartregels op.
 - **Draait de Pi de nieuwste versie?** Na "Pi Planner … gestart" in `app.log`
   staat de gebouwde versie (git-commit). Na `git pull` altijd
   `bash deploy/install.sh` draaien, anders blijft de oude versie staan.

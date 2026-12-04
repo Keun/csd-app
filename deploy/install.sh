@@ -3,8 +3,8 @@
 #
 #   bash deploy/install.sh
 #
-# Standaard draait de kalender in Firefox (browsermodus, deploy/start-web.sh).
-# De Electron-app (met Miro) i.p.v. Firefox: PI_PLANNER_MODE=electron bash deploy/install.sh
+# De kalender draait als website in Firefox (http://localhost:8765, via
+# deploy/start-web.sh). De Electron-app wordt op de Pi niet meer gestart.
 #
 # Draai als de gewone gebruiker (niet met sudo); het script vraagt zelf om
 # sudo waar nodig. Mag vaker draaien: wat al klaar is, wordt overgeslagen.
@@ -16,12 +16,7 @@ CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/pi-planner"
 CONFIG_FILE="$CONFIG_DIR/config.json"
 AGENDA_DIR="$HOME/Jaarplanning"
 SHARE_NAME="Jaarplanning"
-MODE="${PI_PLANNER_MODE:-browser}"
-case "$MODE" in
-  browser) START_SCRIPT="$APP_DIR/deploy/start-web.sh" ;;
-  electron) START_SCRIPT="$APP_DIR/deploy/start.sh" ;;
-  *) printf 'PI_PLANNER_MODE moet "browser" of "electron" zijn.\n' >&2; exit 1 ;;
-esac
+START_SCRIPT="$APP_DIR/deploy/start-web.sh"
 SUDOERS_FILE="/etc/sudoers.d/010-pi-planner-poweroff"
 NODE_MAJOR=22
 NODE_MIN="22.12.0"
@@ -92,49 +87,31 @@ else
   apt_install nodejs
   info "Node.js $(node --version) geïnstalleerd."
 fi
-if [ "$MODE" = browser ]; then
-  if command -v firefox >/dev/null || command -v firefox-esr >/dev/null; then
-    info "Firefox is al aanwezig."
-  else
-    info "Firefox installeren (browsermodus)."
-    sudo apt-get update
-    apt_install firefox || apt_install firefox-esr
-  fi
-  apt_install curl
+if command -v firefox >/dev/null || command -v firefox-esr >/dev/null; then
+  info "Firefox is al aanwezig."
+else
+  info "Firefox installeren."
+  sudo apt-get update
+  apt_install firefox || apt_install firefox-esr
 fi
+apt_install curl
 
 # --- 3. App bouwen -----------------------------------------------------------
 step "App installeren en bouwen (npm ci, npm run build)"
 cd "$APP_DIR"
 npm ci --no-audit --no-fund
-# Electron (vanaf versie 45) downloadt het programma niet meer tijdens npm ci,
-# maar pas bij het eerste gebruik. start.sh start het programma direct, dus
-# hier expliciet downloaden (voor deze Pi: linux-arm64).
-# (Alleen nodig voor de Electron-app, niet voor de browsermodus.)
-if [ "$MODE" = electron ]; then
-  node "$APP_DIR/node_modules/electron/install.js"
-fi
+# Electron-app staat op de Pi uit: draaiende Electron stoppen en het
+# Electron-programma weghalen (npm ci downloadt het niet opnieuw).
+pkill -f "$APP_DIR/node_modules/electron/dist/electron" 2>/dev/null || true
+rm -rf "$APP_DIR/node_modules/electron/dist"
 npm run build
-required_files=("$APP_DIR/dist/renderer/index.html")
-if [ "$MODE" = electron ]; then
-  required_files+=("$APP_DIR/dist/main/index.js" "$APP_DIR/node_modules/electron/dist/electron")
-else
-  required_files+=("$APP_DIR/dist/main/web.js")
-fi
-for required in "${required_files[@]}"; do
+for required in "$APP_DIR/dist/renderer/index.html" "$APP_DIR/dist/main/web.js"; do
   [ -e "$required" ] || fail "Na het bouwen ontbreekt $required."
 done
 # Welke versie is gebouwd? (komt in het logboek van de app)
 git -C "$APP_DIR" rev-parse --short HEAD >"$APP_DIR/dist/versie.txt" 2>/dev/null || true
-# Electron gebruikt op Linux de chrome-sandbox-helper; die moet van root zijn
-# met de setuid-bit (anders start Electron niet als user namespaces uit staan).
-sandbox="$APP_DIR/node_modules/electron/dist/chrome-sandbox"
-if [ -f "$sandbox" ]; then
-  sudo chown root:root "$sandbox"
-  sudo chmod 4755 "$sandbox"
-fi
 chmod +x "$APP_DIR/deploy/start.sh" "$APP_DIR/deploy/start-web.sh"
-info "Gebouwd in $APP_DIR/dist (modus: $MODE)."
+info "Gebouwd in $APP_DIR/dist."
 
 # --- 4. Automatisch inloggen, scherm niet op zwart ---------------------------
 step "Automatisch inloggen en schermbeveiliging uitzetten"
@@ -243,19 +220,33 @@ X-GNOME-Autostart-enabled=true
 EOF
     ;;
 esac
-# Oude autostart-bestanden van eerdere installaties opruimen (anders start
-# bijv. ook de Electron-app nog via ~/.config/autostart).
+# Oude autostartregels van eerdere installaties opruimen: alleen
+# start-web.sh mag de app starten (nooit Electron).
 if [ "$compositor" != x11 ] && [ -f "$HOME/.config/autostart/pi-planner.desktop" ]; then
   rm -f "$HOME/.config/autostart/pi-planner.desktop"
   info "Oude autostart ~/.config/autostart/pi-planner.desktop verwijderd."
+fi
+for f in "$HOME"/.config/autostart/*.desktop; do
+  [ -f "$f" ] && [ "$f" != "$file" ] || continue
+  if grep -qE "$APP_DIR|electron" "$f"; then
+    rm -f "$f"
+    info "Oude autostart $f verwijderd."
+  fi
+done
+lx_autostart="$HOME/.config/lxsession/LXDE-pi/autostart"
+if [ -f "$lx_autostart" ] && grep -qF "$APP_DIR" "$lx_autostart"; then
+  sed -i "\#$APP_DIR#d" "$lx_autostart"
+  info "Oude regel uit $lx_autostart verwijderd."
+fi
+if crontab -l 2>/dev/null | grep -qF "$APP_DIR"; then
+  { crontab -l 2>/dev/null | grep -vF "$APP_DIR" || true; } | crontab -
+  info "Oude @reboot-regel uit crontab verwijderd."
 fi
 if systemctl --user is-enabled pi-planner.service >/dev/null 2>&1; then
   systemctl --user disable --now pi-planner.service >/dev/null 2>&1 || true
   info "Systemd-dienst pi-planner uitgezet (de autostart start de app)."
 fi
-# Gekozen modus onthouden: start.sh start alleen bij "electron" de Electron-app.
-mkdir -p "$CONFIG_DIR"
-printf '%s\n' "$MODE" >"$CONFIG_DIR/modus"
+rm -f "$CONFIG_DIR/modus"
 info "Bureaublad: $compositor ($file), start $(basename "$START_SCRIPT")."
 
 # Gebruikt het bureaublad de sneltoets zelf al? (SPEC: bekende valkuilen)

@@ -5,3 +5,7 @@ cache.json
 *.log
 .DS_Store
 /Bouwspecificatie*.md
+config.ical-backup.json
+# Jaarplanning met namen van collega's: nooit committen.
+assets/voorbeeld/
+*.xlsx

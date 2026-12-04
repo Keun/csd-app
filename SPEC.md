@@ -4,7 +4,7 @@ Dec 3, 2026 · @Koen
 
 ## Doel en gebruik
 
-Claude Code bouwt een Electron-app voor de Raspberry Pi die bij het opstarten schermvullend start, links een jaarplanning uit een iCal-link toont (elke 5 minuten ververst) en rechts een bedienbaar Miro-bord op 50% van het scherm. De toetscombinatie Ctrl+Alt+Q opent een afsluitvenster in Apple-stijl dat de Pi netjes uitzet.
+Claude Code bouwt een Electron-app voor de Raspberry Pi die bij het opstarten schermvullend start, links een jaarplanning toont uit een Excel-bestand in een netwerkmap (wordt automatisch opnieuw ingelezen als er een nieuwe versie in de map komt; iCal-links mogen er optioneel bij) en rechts een bedienbaar Miro-bord op 50% van het scherm. De toetscombinatie Ctrl+Alt+Q opent een afsluitvenster in Apple-stijl dat de Pi netjes uitzet.
 
 Zo gebruik je dit document:
 
@@ -87,7 +87,8 @@ pi-planner/
 
 ```json
 {
-  "icalUrls": ["https://calendar.google.com/calendar/ical/.../basic.ics"],
+  "agendaFolder": "~/Jaarplanning",
+  "icalUrls": [],
   "refreshMinutes": 5,
   "timezone": "Europe/Amsterdam",
   "locale": "nl-NL",
@@ -100,8 +101,9 @@ pi-planner/
 }
 ```
 
+- `agendaFolder`: map met de Excel-jaarplanning (`.xlsx`). `~` = thuismap; een relatief pad geldt vanaf de map van `config.json`. Minstens één van `agendaFolder` en `icalUrls` is verplicht.
 - `webcal://` wordt automatisch omgezet naar `https://`.
-- Meerdere iCal-links mogen; elke agenda krijgt een eigen kleur.
+- Meerdere iCal-links mogen (optioneel); elke agenda krijgt een eigen kleur.
 - `shutdownShortcut`: de toetscombinatie die het afsluitvenster opent, in Electron-notatie. Standaard `Control+Alt+Q`; elke andere combinatie mag (bijv. `Control+Shift+Q` of `Control+Alt+End`). De app weigert combinaties zonder Ctrl of Alt, zodat je hem niet per ongeluk indrukt.
 - `theme`: `auto` volgt de tijd (licht 07:00–19:00, anders donker), of vast `light` / `dark`.
 - Ongeldige config: de app toont een nette foutmelding in Apple-stijl met wat er mis is, in plaats van te crashen.
@@ -128,6 +130,16 @@ Het scherm bestaat uit een smalle bovenbalk over de volle breedte, met daaronder
 6. **Interactie**: klik op een dag of afspraak opent een sheet (schuift omhoog, afgeronde hoeken) met details. Pijltjes links/rechts of veeggebaar wisselen van jaar of maand. Knop "Vandaag" springt terug.
 7. **Automatisch**: om middernacht verschuift "vandaag"; na 10 minuten zonder bediening keert de weergave terug naar het huidige jaar.
 8. Alle teksten in het Nederlands, datums met `Intl.DateTimeFormat('nl-NL')`.
+
+### Agenda uit Excel (jaarplanning)
+
+1. **Bron**: het nieuwste `.xlsx`-bestand in `agendaFolder` (Office-slotbestanden `~$…` en verborgen bestanden tellen niet). Op de Pi is dit een netwerkmap (Samba-share, zie installatie), zodat een nieuwe versie vanaf een laptop in de map gezet kan worden.
+2. **Automatisch bijwerken**: de map wordt bewaakt (plus elke minuut een controle). Een nieuw of gewijzigd bestand wordt ingelezen zodra het 2 s niet meer verandert. Lukt het lezen niet, dan blijven de vorige afspraken staan en toont de bovenbalk een oranje melding ("Excel-bestand onleesbaar" / "Geen Excel-bestand gevonden").
+3. **Indeling**: het blad met een kopregel *Week, Datum, Maandag … Vrijdag (Zaterdag, Zondag)*. Elke rij is een week; de datum ("31-08 t/m 06-09", of een Excel-datum) of anders het weeknummer bepaalt de dagen. Het schooljaar komt uit de tekst boven de kopregel ("26-27"), de bladnaam of de bestandsnaam.
+4. **Afspraken**: elke regel in een cel is een afspraak. Tijden ("15.00 - 16.30 Teamoverleg") worden getimede afspraken, anders hele dag. Dezelfde tekst op opeenvolgende dagen wordt één meerdaagse afspraak. Regels met "LET OP" worden een opmerking bij de afspraken in die cel.
+5. **Kleur**: de vulkleur van de cel wordt omgezet naar de dichtstbijzijnde vrije Apple-systeemkleur; zonder vulkleur blauw.
+6. **Cache**: `jaarplanning-cache.json` in de app-map; bij start eerst de cache tonen.
+7. Het Excel-bestand bevat namen van collega's: nooit in git (`*.xlsx` in `.gitignore`); tests gebruiken zelfgemaakte testbestanden.
 
 ### Miro (50%)
 
@@ -188,13 +200,14 @@ Eén script, `deploy/install.sh`, zet een verse Pi in één keer klaar. Het scri
 2. Installeert Node.js LTS (via NodeSource; de Node uit apt is te oud) plus `git`.
 3. Draait `npm ci` en `npm run build` in de projectmap.
 4. Zet via `raspi-config nonint`: automatisch inloggen op het bureaublad (`do_boot_behaviour B4`) en schermbeveiliging/blanking uit (`do_blanking 1`).
-5. Maakt `~/.config/pi-planner/config.json` aan uit het voorbeeld als die nog niet bestaat, en vraagt interactief om de iCal-link en Miro-URL.
+5. Maakt `~/.config/pi-planner/config.json` aan uit het voorbeeld als die nog niet bestaat, en vraagt interactief om de Miro-URL (en optioneel een iCal-link). Zet `agendaFolder` op `~/Jaarplanning`.
 6. Registreert autostart, afhankelijk van de compositor:
    - **labwc** (standaard op recente Pi OS): regel toevoegen aan `~/.config/labwc/autostart`.
    - **wayfire** (oudere Bookworm): `[autostart]`-sectie in `~/.config/wayfire.ini`.
    - **X11/LXDE**: `~/.config/autostart/pi-planner.desktop`.
 7. Test of `systemctl poweroff --dry-run` zonder wachtwoord mag. Zo niet: installeert `/etc/sudoers.d/010-pi-planner-poweroff` met alleen `<gebruiker> ALL=(root) NOPASSWD: /usr/bin/systemctl poweroff` en controleert die met `visudo -c`.
-8. Meldt: "Klaar. Herstart met `sudo reboot`."
+8. Maakt `~/Jaarplanning` aan en deelt die via Samba als netwerkmap `Jaarplanning` (schrijfbaar voor de Pi-gebruiker, `smbpasswd` interactief), zodat een nieuwe jaarplanning vanaf een laptop in de map gezet kan worden.
+9. Meldt: "Klaar. Herstart met `sudo reboot`."
 
 **start.sh** (wat de autostart aanroept):
 
@@ -241,7 +254,7 @@ Claude Code bouwt in zeven fasen. Na elke fase: tests draaien, de acceptatiecrit
 6. **Afsluiten met Ctrl+Alt+Q.** `keys.ts`, afsluitdialoog, `power.ts` met poweroff (en sudo-fallback), "Sluit app" met exit-code 0.
    - [ ] Ctrl+Alt+Q werkt zowel met focus in de kalender als in Miro; ESC in Miro heft gewoon de selectie op.
    - [ ] In ontwikkelmodus voert "Zet uit" niets uit maar logt alleen (`DRY_RUN=1`).
-7. **Pi-deployment.** `install.sh`, `start.sh`, autostart, sudoers-fallback, logging, README met stappen.
+7. **Pi-deployment.** `install.sh`, `start.sh`, autostart, sudoers-fallback, Samba-share voor de agendamap, logging, README met stappen.
    - [ ] Na `sudo reboot` start de app binnen 60 seconden schermvullend zonder handelingen.
    - [ ] Ctrl+Alt+Q → Zet uit zet de Pi netjes uit (groene led stopt met knipperen).
    - [ ] Na 24 uur draaien geen geheugenlek boven 1,5 GB (controle met `htop`).

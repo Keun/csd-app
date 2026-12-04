@@ -1,6 +1,7 @@
 import { createRequire } from 'node:module';
 import type ICALModule from 'ical.js' with { 'resolution-mode': 'import' };
 import type { CalendarEvent } from '../shared/types';
+import { dateKeyStartUtc, wallClockToUtc } from './timezone';
 
 // ical.js levert een CommonJS-build (dist/ical.es5.cjs) via de "require"-
 // conditie; de types zijn ESM. Daarom: types importeren, module via require.
@@ -64,45 +65,9 @@ export function resolveTzid(tzid: string | null | undefined): string | null {
   return isIanaZone(cleaned) ? cleaned : null;
 }
 
-const offsetFormatters = new Map<string, Intl.DateTimeFormat>();
-
-/** Verschil (ms) tussen de wandkloktijd in `tz` en UTC op tijdstip `utcMs`. */
-function zoneOffset(utcMs: number, tz: string): number {
-  let fmt = offsetFormatters.get(tz);
-  if (!fmt) {
-    fmt = new Intl.DateTimeFormat('en-US', {
-      timeZone: tz,
-      hourCycle: 'h23',
-      year: 'numeric',
-      month: 'numeric',
-      day: 'numeric',
-      hour: 'numeric',
-      minute: 'numeric',
-      second: 'numeric',
-    });
-    offsetFormatters.set(tz, fmt);
-  }
-  const p: Record<string, number> = {};
-  for (const part of fmt.formatToParts(utcMs)) {
-    if (part.type !== 'literal') p[part.type] = Number(part.value);
-  }
-  const asUtc = Date.UTC(
-    p.year ?? 1970,
-    (p.month ?? 1) - 1,
-    p.day ?? 1,
-    p.hour ?? 0,
-    p.minute ?? 0,
-    p.second ?? 0,
-  );
-  return asUtc - Math.floor(utcMs / 1000) * 1000;
-}
-
 /** Wandkloktijd in een IANA-zone → UTC-milliseconden (ook rond zomertijd). */
 export function wallTimeToUtc(t: IcalTime, tz: string): number {
-  const guess = Date.UTC(t.year, t.month - 1, t.day, t.hour, t.minute, t.second);
-  const first = guess - zoneOffset(guess, tz);
-  const second = guess - zoneOffset(first, tz);
-  return second;
+  return wallClockToUtc(t.year, t.month, t.day, t.hour, t.minute, t.second, tz);
 }
 
 function hasRealZone(t: IcalTime): boolean {
@@ -134,9 +99,7 @@ export function addDays(date: string, days: number): string {
 
 /** Begin van een datum in UTC-ms, als wandklok-middernacht in `tz`. */
 function dateStartUtc(date: string, tz: string): number {
-  const [y, m, d] = date.split('-').map(Number);
-  const t = ICAL.Time.fromData({ year: y ?? 1970, month: m ?? 1, day: d ?? 1, isDate: false });
-  return wallTimeToUtc(t, tz);
+  return dateKeyStartUtc(date, tz);
 }
 
 function textProp(event: IcalEvent, name: string): string | undefined {

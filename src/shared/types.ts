@@ -14,7 +14,9 @@ export interface Shortcut {
 
 /** Gevalideerde configuratie (alleen in het hoofdproces: bevat geheime links). */
 export interface Config {
-  /** Altijd https:// (webcal:// is al omgezet). */
+  /** Map met de Excel-jaarplanning (absoluut pad), of null. */
+  agendaFolder: string | null;
+  /** Altijd https:// (webcal:// is al omgezet). Mag leeg zijn. */
   icalUrls: string[];
   refreshMinutes: number;
   timezone: string;
@@ -36,6 +38,8 @@ export interface Config {
  */
 export interface PublicConfig {
   calendarCount: number;
+  /** Map met de Excel-jaarplanning (geen geheim), of null. */
+  agendaFolder: string | null;
   refreshMinutes: number;
   timezone: string;
   locale: string;
@@ -76,11 +80,14 @@ export interface CalendarEvent {
 }
 
 export interface SyncStatus {
-  state: 'syncing' | 'ok' | 'offline';
+  /** offline = netwerk (iCal); error = probleem met de bron (bijv. Excel-bestand). */
+  state: 'syncing' | 'ok' | 'offline' | 'error';
   /** ISO-tijdstip van de laatste geslaagde synchronisatie (ook uit cache). */
   lastSuccess: string | null;
-  /** Korte Nederlandse foutomschrijving bij 'offline' (nooit de URL). */
+  /** Korte Nederlandse foutomschrijving (nooit een URL). */
   message?: string;
+  /** Extra uitleg, bijv. de bestandsnaam van de jaarplanning. */
+  detail?: string;
 }
 
 export interface AppInfo {

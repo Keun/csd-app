@@ -1,5 +1,6 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { homedir } from 'node:os';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { parseShortcut } from '../shared/shortcut';
 import type { Config, ConfigError, PublicConfig } from '../shared/types';
 
@@ -18,6 +19,7 @@ export const DEFAULTS = {
 } as const;
 
 const KNOWN_FIELDS = [
+  'agendaFolder',
   'icalUrls',
   'refreshMinutes',
   'timezone',
@@ -127,16 +129,22 @@ export function validateConfig(raw: unknown): ValidationResult {
     if (!KNOWN_FIELDS.includes(key)) err(key, `Onbekend veld.${suggest(key)}`);
   }
 
-  // icalUrls (verplicht)
+  // agendaFolder: map met de Excel-jaarplanning (wordt bewaakt op nieuwe versies).
+  let agendaFolder: string | null = null;
+  if (raw.agendaFolder !== undefined && raw.agendaFolder !== null) {
+    if (typeof raw.agendaFolder !== 'string' || raw.agendaFolder.trim() === '') {
+      err('agendaFolder', 'Moet het pad van een map zijn, bijv. "~/Jaarplanning".');
+    } else {
+      agendaFolder = raw.agendaFolder.trim();
+    }
+  }
+
+  // icalUrls: optioneel (mag leeg zijn als agendaFolder is ingevuld).
   const icalUrls: string[] = [];
   const rawUrls = raw.icalUrls;
-  if (rawUrls === undefined) {
-    err('icalUrls', 'Ontbreekt. Vul minstens één geheime iCal-link in.');
-  } else if (!Array.isArray(rawUrls)) {
-    err('icalUrls', 'Moet een lijst zijn, bijv. ["https://…/basic.ics"].');
-  } else if (rawUrls.length === 0) {
-    err('icalUrls', 'Vul minstens één geheime iCal-link in.');
-  } else {
+  if (rawUrls !== undefined && !Array.isArray(rawUrls)) {
+    err('icalUrls', 'Moet een lijst zijn, bijv. ["https://…/basic.ics"] of [].');
+  } else if (Array.isArray(rawUrls)) {
     rawUrls.forEach((u: unknown, i) => {
       const field = `icalUrls[${i}]`;
       if (typeof u !== 'string') return err(field, 'Moet tekst zijn.');
@@ -147,6 +155,13 @@ export function validateConfig(raw: unknown): ValidationResult {
       }
       icalUrls.push(url);
     });
+  }
+  const hasIcalErrors = errors.some((e) => e.field?.startsWith('icalUrls'));
+  if (agendaFolder === null && icalUrls.length === 0 && !hasIcalErrors) {
+    err(
+      'agendaFolder',
+      'Ontbreekt. Vul de map met de Excel-jaarplanning in (of een iCal-link bij icalUrls).',
+    );
   }
 
   // miroBoardUrl (verplicht)
@@ -235,6 +250,7 @@ export function validateConfig(raw: unknown): ValidationResult {
   return {
     ok: true,
     config: {
+      agendaFolder,
       icalUrls,
       refreshMinutes,
       timezone,
@@ -291,7 +307,17 @@ export function loadConfigFile(path: string): ValidationResult {
       ],
     };
   }
-  return validateConfig(raw);
+  const result = validateConfig(raw);
+  if (result.ok && result.config.agendaFolder) {
+    result.config.agendaFolder = resolveFolder(result.config.agendaFolder, dirname(path));
+  }
+  return result;
+}
+
+/** "~/map" → thuismap; een relatief pad geldt vanaf de map van config.json. */
+export function resolveFolder(folder: string, baseDir: string): string {
+  if (folder === '~' || folder.startsWith('~/')) return join(homedir(), folder.slice(1));
+  return isAbsolute(folder) ? folder : resolve(baseDir, folder);
 }
 
 /** Maakt config.json aan uit het voorbeeld als die nog niet bestaat. */
@@ -304,7 +330,8 @@ export function ensureConfigFile(path: string, examplePath: string): void {
 /** Het deel van de config dat naar de renderer mag (zonder links). */
 export function toPublicConfig(config: Config): PublicConfig {
   return {
-    calendarCount: config.icalUrls.length,
+    calendarCount: config.icalUrls.length + (config.agendaFolder ? 1 : 0),
+    agendaFolder: config.agendaFolder,
     refreshMinutes: config.refreshMinutes,
     timezone: config.timezone,
     locale: config.locale,

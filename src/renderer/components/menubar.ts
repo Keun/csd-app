@@ -72,12 +72,24 @@ export function createMenubar(fmt: Formatters, handlers: MenubarHandlers) {
     h('div', { class: 'menubar__right' }, status, miroButton, clock),
   );
 
-  function statusLabel(s: SyncStatus | null): { tone: string; text: string } {
-    const last = s?.lastSuccess ? fmt.timeOf(Date.parse(s.lastSuccess)) : null;
+  /** "14:05" vandaag, anders "2 dec 08:47". */
+  function when(iso: string, now: number): string {
+    const ms = Date.parse(iso);
+    const day = fmt.today(ms);
+    const time = fmt.timeOf(ms);
+    return day === fmt.today(now) ? time : `${fmt.shortDate(day)} ${time}`;
+  }
+
+  function statusLabel(s: SyncStatus | null, now: number): { tone: string; text: string } {
     if (!s) return { tone: 'idle', text: '' };
+    const last = s.lastSuccess ? when(s.lastSuccess, now) : null;
     if (s.state === 'ok') return { tone: 'ok', text: `Bijgewerkt ${last ?? ''}`.trim() };
     if (s.state === 'offline') {
       return { tone: 'offline', text: last ? `Offline – laatst ${last}` : 'Offline' };
+    }
+    if (s.state === 'error') {
+      const text = s.message ?? 'Probleem met de agenda';
+      return { tone: 'offline', text: last ? `${text} – laatst ${last}` : text };
     }
     return { tone: 'syncing', text: last ? `Bijgewerkt ${last}` : 'Bijwerken…' };
   }
@@ -89,10 +101,10 @@ export function createMenubar(fmt: Formatters, handlers: MenubarHandlers) {
       seg.classList.toggle('is-active', active);
       seg.setAttribute('aria-selected', String(active));
     }
-    const { tone, text } = statusLabel(state.status);
+    const { tone, text } = statusLabel(state.status, state.now);
     statusDot.dataset.tone = tone;
     statusText.textContent = text;
-    status.title = state.status?.message ? `Probleem: ${state.status.message}` : '';
+    status.title = [state.status?.message, state.status?.detail].filter(Boolean).join('\n');
     miroButton.classList.toggle('is-active', state.miroVisible);
     miroButton.setAttribute('aria-pressed', String(state.miroVisible));
     clock.textContent = fmt.clock(state.now);

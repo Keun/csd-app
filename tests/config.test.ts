@@ -6,6 +6,7 @@ import {
   ensureConfigFile,
   loadConfigFile,
   normalizeIcalUrl,
+  resolveFolder,
   toPublicConfig,
   validateConfig,
 } from '../src/main/config';
@@ -49,7 +50,7 @@ describe('validateConfig', () => {
   });
 
   it('meldt ontbrekende verplichte velden', () => {
-    expect(fields({})).toEqual(['icalUrls', 'miroBoardUrl']);
+    expect(fields({})).toEqual(['agendaFolder', 'miroBoardUrl']);
   });
 
   it('herkent de voorbeeldlinks als nog niet ingevuld', () => {
@@ -133,6 +134,31 @@ describe('validateConfig', () => {
     const pub = toPublicConfig(r.config);
     expect(pub.calendarCount).toBe(2);
     expect(JSON.stringify(pub)).not.toMatch(/example\.org|miro\.com/);
+  });
+
+  it('accepteert alleen een agendamap, zonder iCal-links', () => {
+    const r = validateConfig({ agendaFolder: '~/Jaarplanning', miroBoardUrl: MIRO });
+    if (!r.ok) throw new Error('verwacht geldige config');
+    expect(r.config.icalUrls).toEqual([]);
+    expect(toPublicConfig(r.config).calendarCount).toBe(1);
+  });
+
+  it('telt de Excel-map mee als extra agenda', () => {
+    const r = validateConfig({ ...minimal, agendaFolder: 'planning' });
+    if (!r.ok) throw new Error('verwacht geldige config');
+    expect(toPublicConfig(r.config).calendarCount).toBe(2);
+  });
+});
+
+describe('resolveFolder', () => {
+  it('maakt een relatief pad relatief aan de map van config.json', () => {
+    expect(resolveFolder('planning', '/etc/pi')).toBe('/etc/pi/planning');
+    expect(resolveFolder('/srv/planning', '/etc/pi')).toBe('/srv/planning');
+  });
+
+  it('vervangt ~ door de thuismap', () => {
+    expect(resolveFolder('~/Jaarplanning', '/x')).toMatch(/\/Jaarplanning$/);
+    expect(resolveFolder('~/Jaarplanning', '/x').startsWith('~')).toBe(false);
   });
 });
 

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { CalendarEvent, Config, SyncStatus } from '../shared/types';
+import type { AgendaSource } from './agenda';
 import { mergeCalendars, parseCalendar, rangeForYear } from './ical';
 
 // Kalendermotor: ophalen (alleen hier, in het hoofdproces), cachen, timer en
@@ -57,7 +58,7 @@ function describeError(e: unknown): string {
   return 'geen verbinding';
 }
 
-export class CalendarService {
+export class CalendarService implements AgendaSource {
   private readonly settings: CalendarSettings;
   private readonly deps: CalendarDeps;
   private readonly keys: string[];

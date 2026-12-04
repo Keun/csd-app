@@ -21,7 +21,8 @@ export interface Config {
   refreshMinutes: number;
   timezone: string;
   locale: string;
-  miroBoardUrl: string;
+  /** Link naar het Miro-bord, of null = geen Miro-paneel. */
+  miroBoardUrl: string | null;
   miroWidthPercent: number;
   miroVisibleOnStart: boolean;
   shutdownShortcut: Shortcut;
@@ -43,6 +44,8 @@ export interface PublicConfig {
   refreshMinutes: number;
   timezone: string;
   locale: string;
+  /** Is er een Miro-bord ingesteld? Zo niet: planning over het hele scherm. */
+  miroEnabled: boolean;
   miroWidthPercent: number;
   miroVisibleOnStart: boolean;
   shutdownShortcut: string;

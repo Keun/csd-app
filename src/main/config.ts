@@ -164,10 +164,14 @@ export function validateConfig(raw: unknown): ValidationResult {
     );
   }
 
-  // miroBoardUrl (verplicht)
-  let miroBoardUrl = '';
-  if (raw.miroBoardUrl === undefined) {
-    err('miroBoardUrl', 'Ontbreekt. Vul de link naar je Miro-bord in.');
+  // miroBoardUrl (optioneel): leeg, null of weggelaten = geen Miro-paneel.
+  let miroBoardUrl: string | null = null;
+  if (
+    raw.miroBoardUrl === undefined ||
+    raw.miroBoardUrl === null ||
+    (typeof raw.miroBoardUrl === 'string' && raw.miroBoardUrl.trim() === '')
+  ) {
+    miroBoardUrl = null;
   } else if (typeof raw.miroBoardUrl !== 'string' || !isMiroBoardUrl(raw.miroBoardUrl.trim())) {
     err('miroBoardUrl', 'Moet een Miro-bordlink zijn: https://miro.com/app/board/…');
   } else if (isPlaceholder(raw.miroBoardUrl)) {
@@ -335,6 +339,7 @@ export function toPublicConfig(config: Config): PublicConfig {
     refreshMinutes: config.refreshMinutes,
     timezone: config.timezone,
     locale: config.locale,
+    miroEnabled: config.miroBoardUrl !== null,
     miroWidthPercent: config.miroWidthPercent,
     miroVisibleOnStart: config.miroVisibleOnStart,
     shutdownShortcut: config.shutdownShortcut.accelerator,

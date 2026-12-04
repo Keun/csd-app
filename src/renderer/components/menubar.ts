@@ -27,7 +27,11 @@ export interface MenubarState {
 }
 
 /** Smalle bovenbalk zoals de macOS-menubalk (32 px, doorschijnend). */
-export function createMenubar(fmt: Formatters, handlers: MenubarHandlers) {
+export function createMenubar(
+  fmt: Formatters,
+  handlers: MenubarHandlers,
+  options: { miroEnabled: boolean } = { miroEnabled: true },
+) {
   const week = h('span', { class: 'menubar__week' });
 
   const segments = VIEWS.map(({ id, label }) => {
@@ -131,7 +135,8 @@ export function createMenubar(fmt: Formatters, handlers: MenubarHandlers) {
     statusDot.dataset.tone = tone;
     statusText.textContent = text;
     status.title = [state.status?.message, state.status?.detail].filter(Boolean).join('\n');
-    reloadButton.hidden = !state.miroVisible;
+    reloadButton.hidden = !options.miroEnabled || !state.miroVisible;
+    miroButton.hidden = !options.miroEnabled;
     miroButton.classList.toggle('is-active', state.miroVisible);
     miroButton.setAttribute('aria-pressed', String(state.miroVisible));
     clock.textContent = fmt.clock(state.now);

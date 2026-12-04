@@ -141,17 +141,18 @@ function startCalendar(): void {
 /** Miro-paneel aanmaken, bijwerken of weghalen volgens de huidige config. */
 function syncMiro(): void {
   if (!mainWindow) return;
-  if (!config) {
+  const url = config?.miroBoardUrl ?? null;
+  if (!url) {
     miro?.destroy();
     miro = null;
     return;
   }
   if (miro) {
-    miro.setUrl(config.miroBoardUrl);
+    miro.setUrl(url);
     return;
   }
   miro = new MiroPanel(mainWindow, {
-    url: config.miroBoardUrl,
+    url,
     backgroundColor: WINDOW_BACKGROUND[currentTheme()],
     onState: (state) => send('miro:state', state),
     onBeforeInput: onBeforeInput,

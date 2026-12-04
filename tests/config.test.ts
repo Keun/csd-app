@@ -50,7 +50,7 @@ describe('validateConfig', () => {
   });
 
   it('meldt ontbrekende verplichte velden', () => {
-    expect(fields({})).toEqual(['agendaFolder', 'miroBoardUrl']);
+    expect(fields({})).toEqual(['agendaFolder']);
   });
 
   it('herkent de voorbeeldlinks als nog niet ingevuld', () => {
@@ -134,6 +134,17 @@ describe('validateConfig', () => {
     const pub = toPublicConfig(r.config);
     expect(pub.calendarCount).toBe(2);
     expect(JSON.stringify(pub)).not.toMatch(/example\.org|miro\.com/);
+  });
+
+  it('Miro is optioneel: weggelaten, leeg of null = geen Miro-paneel', () => {
+    for (const miroBoardUrl of [undefined, '', '  ', null]) {
+      const r = validateConfig({ agendaFolder: '~/Jaarplanning', miroBoardUrl });
+      if (!r.ok) throw new Error(JSON.stringify(r.errors));
+      expect(r.config.miroBoardUrl).toBeNull();
+      expect(toPublicConfig(r.config).miroEnabled).toBe(false);
+    }
+    const met = validateConfig({ agendaFolder: '~/Jaarplanning', miroBoardUrl: MIRO });
+    expect(met.ok && toPublicConfig(met.config).miroEnabled).toBe(true);
   });
 
   it('accepteert alleen een agendamap, zonder iCal-links', () => {

@@ -46,20 +46,24 @@ export function mountApp(root: HTMLElement, config: PublicConfig): () => void {
     events: [],
     eventsYear: null,
     status: null,
-    miroVisible: config.miroVisibleOnStart,
+    miroVisible: config.miroEnabled && config.miroVisibleOnStart,
   };
 
   // --- DOM-skelet --------------------------------------------------------
 
-  const menubar = createMenubar(fmt, {
-    onView: (view) => {
-      state.view = view;
-      void refresh();
+  const menubar = createMenubar(
+    fmt,
+    {
+      onView: (view) => {
+        state.view = view;
+        void refresh();
+      },
+      onToggleMiro: () => toggleMiro(),
+      onReloadMiro: () => void api.reloadMiro(),
+      onPower: () => void openShutdownDialog(),
     },
-    onToggleMiro: () => toggleMiro(),
-    onReloadMiro: () => void api.reloadMiro(),
-    onPower: () => void openShutdownDialog(),
-  });
+    { miroEnabled: config.miroEnabled },
+  );
 
   const title = h('h1', { class: 'planner__title' });
   const prev = navButton('chevron-left', 'Vorige', () => navigate(-1));
@@ -91,7 +95,7 @@ export function mountApp(root: HTMLElement, config: PublicConfig): () => void {
     'div',
     { class: 'app' },
     menubar.el,
-    h('div', { class: 'workspace' }, planner, miro.el),
+    h('div', { class: 'workspace' }, planner, config.miroEnabled ? miro.el : null),
   );
   app.style.setProperty('--miro-percent', `${config.miroWidthPercent}%`);
   root.replaceChildren(app);
@@ -256,6 +260,7 @@ export function mountApp(root: HTMLElement, config: PublicConfig): () => void {
   }
 
   function toggleMiro(): void {
+    if (!config.miroEnabled) return; // geen Miro-bord ingesteld
     state.miroVisible = !state.miroVisible;
     miroAnimating = true;
     syncMiroBounds();

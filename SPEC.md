@@ -101,6 +101,7 @@ pi-planner/
 }
 ```
 
+- `miroBoardUrl`: optioneel. Leeg (`""`), `null` of weggelaten = geen Miro-paneel; de planning vult dan het hele scherm en de Miro-knoppen en Ctrl+M verdwijnen (bijv. op een Pi 3, die te licht is voor Miro).
 - `agendaFolder`: map met de Excel-jaarplanning (`.xlsx`). `~` = thuismap; een relatief pad geldt vanaf de map van `config.json`. Minstens één van `agendaFolder` en `icalUrls` is verplicht.
 - `webcal://` wordt automatisch omgezet naar `https://`.
 - Meerdere iCal-links mogen (optioneel); elke agenda krijgt een eigen kleur.
@@ -200,7 +201,7 @@ Eén script, `deploy/install.sh`, zet een verse Pi in één keer klaar. Het scri
 2. Installeert Node.js LTS (via NodeSource; de Node uit apt is te oud) plus `git`.
 3. Draait `npm ci` en `npm run build` in de projectmap.
 4. Zet via `raspi-config nonint`: automatisch inloggen op het bureaublad (`do_boot_behaviour B4`) en schermbeveiliging/blanking uit (`do_blanking 1`).
-5. Maakt `~/.config/pi-planner/config.json` aan uit het voorbeeld als die nog niet bestaat, en vraagt interactief om de Miro-URL (en optioneel een iCal-link). Zet `agendaFolder` op `~/Jaarplanning`.
+5. Maakt `~/.config/pi-planner/config.json` aan uit het voorbeeld als die nog niet bestaat, en vraagt interactief om de Miro-URL (optioneel) en optioneel een iCal-link. Zet `agendaFolder` op `~/Jaarplanning`.
 6. Registreert autostart, afhankelijk van de compositor:
    - **labwc** (standaard op recente Pi OS): regel toevoegen aan `~/.config/labwc/autostart`.
    - **wayfire** (oudere Bookworm): `[autostart]`-sectie in `~/.config/wayfire.ini`.
@@ -306,6 +307,6 @@ zag), en een git-commit. Wacht op mijn "ga door" voor de volgende fase.
 ### Testen op de Pi
 
 1. `git clone` (of kopieer) het project naar `/home/<gebruiker>/pi-planner`.
-2. `bash deploy/install.sh` en vul de Miro-URL (en optioneel een iCal-link) en het wachtwoord voor de netwerkmap in.
+2. `bash deploy/install.sh` en vul eventueel de Miro-URL en een iCal-link en het wachtwoord voor de netwerkmap in.
 3. `sudo reboot`, eenmalig inloggen bij Miro in het rechterpaneel.
 4. Controleer: nieuwe versie van de jaarplanning in de netwerkmap zetten → binnen enkele seconden zichtbaar; stekker uit het netwerk → oranje status, planning blijft staan; Ctrl+Alt+Q → Zet uit.

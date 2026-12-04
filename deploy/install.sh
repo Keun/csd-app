@@ -129,10 +129,10 @@ else
   miro_url=""
   ical_url=""
   if [ -t 0 ]; then
-    read -r -p "    URL van je Miro-bord (https://miro.com/app/board/...): " miro_url || true
+    read -r -p "    URL van je Miro-bord (optioneel, Enter = geen Miro): " miro_url || true
     read -r -p "    iCal-link (optioneel, Enter om over te slaan): " ical_url || true
   else
-    warn "Geen toetsenbord-invoer; vul de Miro-URL later in $CONFIG_FILE in."
+    warn "Geen toetsenbord-invoer; vul een Miro-URL eventueel later in $CONFIG_FILE in."
   fi
   # Via Node schrijven, zodat bijzondere tekens in links goed in de JSON komen.
   EXAMPLE="$APP_DIR/config.example.json" OUT="$CONFIG_FILE" MIRO_URL="$miro_url" ICAL_URL="$ical_url" \
@@ -142,7 +142,7 @@ else
       c.agendaFolder = "~/Jaarplanning";
       const miro = process.env.MIRO_URL.trim();
       const ical = process.env.ICAL_URL.trim();
-      if (miro) c.miroBoardUrl = miro;
+      c.miroBoardUrl = miro; // leeg = geen Miro-paneel
       c.icalUrls = ical ? [ical] : [];
       fs.writeFileSync(process.env.OUT, JSON.stringify(c, null, 2) + "\n", { mode: 0o600 });
     '

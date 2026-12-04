@@ -32,7 +32,7 @@ rechts een bedienbaar Miro-bord. Met **Ctrl+Alt+Q** zet je de Pi netjes uit.
    ```
 
    Het script vraagt om:
-   - de **URL van je Miro-bord**;
+   - eventueel de **URL van je Miro-bord** (Enter = geen Miro);
    - eventueel een **iCal-link** (Enter om over te slaan);
    - een **wachtwoord voor de netwerkmap** (Samba).
 
@@ -114,6 +114,8 @@ na een herstart, of met `~/pi-planner/deploy/start.sh &`.
 ```
 
 - `agendaFolder`: map met de Excel-jaarplanning (`~` = thuismap).
+- `miroBoardUrl`: link naar het Miro-bord. Leeg laten (`""`) = geen Miro:
+  de planning vult dan het hele scherm.
 - `icalUrls`: optionele iCal-links (`webcal://` mag). Deze links zijn geheim:
   deel ze niet en zet ze nooit in git.
 - `shutdownShortcut`: andere toetscombinatie voor het afsluitvenster, bijv.

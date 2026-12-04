@@ -4,7 +4,7 @@
   "refreshMinutes": 5,
   "timezone": "Europe/Amsterdam",
   "locale": "nl-NL",
-  "miroBoardUrl": "https://miro.com/app/board/XXXXXXXX=/",
+  "miroBoardUrl": "",
   "miroWidthPercent": 50,
   "miroVisibleOnStart": true,
   "shutdownShortcut": "Control+Alt+Q",

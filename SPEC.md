@@ -229,7 +229,7 @@ done
 ```
 
 - Gebruik in productie de gebouwde app (`npm run build` + `electron dist/main/index.js`) in plaats van de dev-server.
-- Electron-vlaggen voor de Pi: `--ozone-platform-hint=auto` (Wayland), GPU-rasterisatie aan (`enable-gpu-rasterization`), `disable-features=Translate`, en geen meldingen over de standaardbrowser.
+- Electron-vlaggen voor de Pi: `--ozone-platform-hint=auto` (Wayland), GPU-rasterisatie aan (`enable-gpu-rasterization`, alleen met hardwareversnelling), `disable-features=Translate`, en geen meldingen over de standaardbrowser.
 - Log naar `~/.local/state/pi-planner/app.log` (roteren bij 5 MB) zodat je via SSH kunt zien wat er misging.
 
 **Kioskvenster**: `kiosk: true`, `fullscreen: true`, `autoHideMenuBar: true`, `frame: false`, achtergrondkleur gelijk aan het thema (geen witte flits bij start). Voorkom slapen met `powerSaveBlocker.start('prevent-display-sleep')`.

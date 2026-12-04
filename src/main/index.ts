@@ -9,6 +9,7 @@ import {
   type WebContents,
 } from 'electron';
 import { existsSync, readFileSync } from 'node:fs';
+import { freemem, totalmem } from 'node:os';
 import { join, resolve } from 'node:path';
 import { resolveTheme, WINDOW_BACKGROUND } from '../shared/theme';
 import type { IpcEventChannel, IpcInvokeChannel } from '../shared/ipc';
@@ -22,6 +23,7 @@ import { matchShortcut } from './keys';
 import { clearMarker, decideGpu, GPU_FAILURES_TO_REMEMBER, markerExists, writeMarker } from './gpu';
 import { createLogger, logDirectory } from './logger';
 import { isDryRun, powerOff, runCommand } from './power';
+import { watchRenderer } from './render-watch';
 import { MiroPanel } from './miro';
 import { runSmokeChecks } from './smoke';
 
@@ -31,7 +33,6 @@ const isDev = Boolean(devServerUrl) || argv.includes('--dev');
 const windowed = argv.includes('--windowed') || isDev;
 
 // Electron-vlaggen voor de Pi (SPEC: Raspberry Pi installatie).
-app.commandLine.appendSwitch('enable-gpu-rasterization');
 app.commandLine.appendSwitch('disable-features', 'Translate');
 app.commandLine.appendSwitch('no-default-browser-check');
 
@@ -64,12 +65,11 @@ if (gpu.off) {
   app.disableHardwareAcceleration();
   // Ook geen hardware-videodecodering proberen (vaInitialize-meldingen).
   app.commandLine.appendSwitch('disable-accelerated-video-decode');
-  // Geen SwiftShader (software-imitatie van de GPU, alleen nodig voor WebGL):
-  // de kalender gebruikt geen WebGL, en op een Pi 3 kan het GPU-proces daarmee
-  // vastlopen. Tekenen gebeurt dan gewoon in software.
-  app.commandLine.appendSwitch('disable-software-rasterizer');
-} else if (gpu.angleGles) {
-  app.commandLine.appendSwitch('use-angle', 'gles');
+  // Let op: niet 'disable-software-rasterizer' gebruiken; op de Pi 3 gaf dat
+  // een wit scherm.
+} else {
+  app.commandLine.appendSwitch('enable-gpu-rasterization');
+  if (gpu.angleGles) app.commandLine.appendSwitch('use-angle', 'gles');
 }
 /** Exit-code voor start.sh: "opnieuw starten zonder hardwareversnelling". */
 const EXIT_GPU_FALLBACK = 75;
@@ -308,6 +308,7 @@ function createWindow(): BrowserWindow {
     if (details.reason !== 'clean-exit') setTimeout(() => win.webContents.reload(), 1000);
   });
 
+  watchRenderer(win, log);
   if (devServerUrl) {
     void win.loadURL(devServerUrl);
   } else {
@@ -321,6 +322,8 @@ app.whenReady().then(() => {
     `Pi Planner ${app.getVersion()}${buildVersion()} gestart${dryRun ? ' (proefmodus: niet echt uitzetten)' : ''}`,
   );
   log(`Grafisch: ${gpu.reason}`);
+  const mb = (bytes: number): number => Math.round(bytes / 1024 / 1024);
+  log(`Geheugen: ${mb(freemem())} MB vrij van ${mb(totalmem())} MB`);
   // De kalender-UI heeft geen browserrechten nodig (camera, meldingen, ...).
   session.defaultSession.setPermissionRequestHandler((_wc, _perm, callback) => callback(false));
   // Geen standaardmenu: dat bevat sneltoetsen als Ctrl+R (pagina herladen) en
@@ -381,7 +384,13 @@ app.whenReady().then(() => {
 // door de app zelf.
 let gpuFailures = 0;
 app.on('child-process-gone', (_event, details) => {
-  if (details.type !== 'GPU') return;
+  if (details.type !== 'GPU') {
+    const name = details.name ?? details.serviceName ?? details.type;
+    log(
+      `Hulpproces ${name} gestopt (${details.reason}, code ${details.exitCode}); Chromium start het opnieuw`,
+    );
+    return;
+  }
   log(`GPU-proces gestopt (${details.reason}, code ${details.exitCode})`);
   if (!gpu.rememberFailures || details.reason === 'clean-exit') return;
   gpuFailures++;

@@ -20,6 +20,22 @@ export const RENDERED_CHECK = `(() => {
   return Boolean(root && root.childElementCount > 0);
 })()`;
 
+/**
+ * Bij een leeg scherm: hoe ver kwam de weergave? (document geladen, preload
+ * actief, welke bestanden geladen, hoe lang de pagina al open is).
+ */
+export const BLANK_DIAGNOSIS = `(() => {
+  const files = performance.getEntriesByType('resource').map((e) =>
+    e.name.split('/').pop() + ' ' + Math.round(e.duration) + 'ms');
+  return [
+    'document ' + document.readyState,
+    'preload ' + (typeof window.piPlanner),
+    'scripts ' + document.scripts.length,
+    'bestanden [' + files.join(', ') + ']',
+    'open ' + Math.round(performance.now() / 1000) + 's',
+  ].join('; ');
+})()`;
+
 export function watchRenderer(win: BrowserWindow, log: (line: string) => void): void {
   const wc = win.webContents;
   let blankReloads = 0;
@@ -51,7 +67,11 @@ export function watchRenderer(win: BrowserWindow, log: (line: string) => void): 
           }
           blankReloads++;
           log(`Kalender na ${RENDER_CHECK_MS / 1000} s nog leeg; opnieuw laden (${blankReloads})`);
-          wc.reload();
+          return wc
+            .executeJavaScript(BLANK_DIAGNOSIS)
+            .then((detail: unknown) => log(`Toestand weergave: ${maskUrls(String(detail))}`))
+            .catch(() => log('Toestand weergave: onbekend (weergave reageert niet)'))
+            .finally(() => wc.reload());
         })
         .catch((error: unknown) => {
           log(

@@ -337,7 +337,10 @@ app.whenReady().then(() => {
 
   configState = loadConfig();
   handle('app:get-info', (): AppInfo => ({ isDev, theme: currentTheme() }));
-  handle('config:get', () => configState);
+  handle('config:get', () => {
+    log('Weergave gestart: instellingen opgevraagd');
+    return configState;
+  });
   handle('config:reload', () => {
     configState = loadConfig();
     startCalendar();

@@ -1,7 +1,8 @@
 import { app, type BrowserWindow } from 'electron';
 import type { MiroPanel } from './miro';
 import { writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 
 /** Wacht op eindige animaties (spinners en pulsen lopen oneindig door). */
 const FINITE_ANIMATIONS_DONE = `Promise.all(document.getAnimations()
@@ -157,6 +158,11 @@ async function checkMiro(win: BrowserWindow, getMiro: () => MiroPanel | null, sh
   return result;
 }
 
+/** Map voor schermafdrukken: PI_PLANNER_SMOKE_DIR, anders de map van de hoofdafdruk (nooit het project). */
+function smokeDir(): string {
+  return process.env.PI_PLANNER_SMOKE_DIR ?? dirname(process.env.PI_PLANNER_SMOKE ?? tmpdir());
+}
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
@@ -272,16 +278,12 @@ export async function runSmokeChecks(
   stage('agenda klaar');
   const miro = await checkMiro(win, getMiro, screenshotPath.replace(/\.png$/, '-miro.png'));
   stage('miro klaar');
-  const shutdown = await checkShutdown(win, getMiro, process.env.PI_PLANNER_SMOKE_DIR ?? '.');
+  const shutdown = await checkShutdown(win, getMiro, smokeDir());
   stage('afsluiten klaar');
 
   const scenariosJson = process.env.PI_PLANNER_SMOKE_SCENARIOS;
   const scenarios = scenariosJson
-    ? await runScenarios(
-        win,
-        JSON.parse(scenariosJson) as Scenario[],
-        process.env.PI_PLANNER_SMOKE_DIR ?? '.',
-      )
+    ? await runScenarios(win, JSON.parse(scenariosJson) as Scenario[], smokeDir())
     : undefined;
 
   const [width, height] = win.getContentSize();

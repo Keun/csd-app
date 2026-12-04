@@ -148,6 +148,10 @@ sudo reboot
   meldt dan wat er mis is.
 - **Netwerkmap niet te vinden**: probeer het IP-adres van de Pi
   (`hostname -I`), bijv. `smb://192.168.1.20/Jaarplanning`.
+- **"GPU process isn't usable" in `console.log`**: de app gebruikt op de Pi
+  OpenGL ES via ANGLE (`--use-angle=gles`). Lukt dat niet, dan start
+  `start.sh` hem na twee mislukte pogingen vanzelf zonder hardwareversnelling
+  (zie `app.log`). Handmatig: `PI_PLANNER_GPU=off ~/pi-planner/deploy/start.sh`.
 - **Hapert op een Pi 4**: zet `"reduceEffects": true`.
 
 ## Ontwikkelen

@@ -67,6 +67,15 @@ while true; do
     first_crash=$now
   fi
   crashes=$((crashes + 1))
+  # Stopt de app steeds meteen (bijv. "GPU process isn't usable")? Dan verder
+  # zonder hardwareversnelling; bij de volgende herstart van de Pi wordt
+  # het weer eerst met de GPU geprobeerd.
+  if [ "$crashes" -ge 2 ] && [ "${PI_PLANNER_GPU:-}" != "off" ]; then
+    export PI_PLANNER_GPU=off
+    log "app stopt herhaaldelijk (code $code): verder zonder hardwareversnelling"
+    sleep 2
+    continue
+  fi
   if [ "$crashes" -ge 5 ]; then
     log "app gestopt met code $code (vaak achter elkaar): over 60 s opnieuw"
     sleep 60

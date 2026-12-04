@@ -34,6 +34,20 @@ app.commandLine.appendSwitch('enable-gpu-rasterization');
 app.commandLine.appendSwitch('disable-features', 'Translate');
 app.commandLine.appendSwitch('no-default-browser-check');
 
+// Grafisch op de Raspberry Pi (Linux arm64). De V3D-chip kan OpenGL ES 3.1,
+// maar desktop-OpenGL maar tot 2.1. ANGLE gebruikt op Linux standaard
+// desktop-OpenGL en kan dan geen ES 3.0-context maken ("eglCreateContext ES 3.0
+// failed", daarna "GPU process isn't usable"). Daarom ANGLE bovenop GLES.
+// Vangnet: PI_PLANNER_GPU=off (zet start.sh na herhaalde crashes) tekent
+// zonder hardwareversnelling.
+const gpuOff = process.env.PI_PLANNER_GPU === 'off';
+const piGraphics = process.platform === 'linux' && process.arch === 'arm64';
+if (gpuOff) {
+  app.disableHardwareAcceleration();
+} else if (piGraphics) {
+  app.commandLine.appendSwitch('use-angle', 'gles');
+}
+
 // Aparte gebruikersmap voor tests (config/cache), zodat de echte niet geraakt wordt.
 if (process.env.PI_PLANNER_USER_DATA) {
   app.setPath('userData', resolve(process.env.PI_PLANNER_USER_DATA));
@@ -262,6 +276,8 @@ app.whenReady().then(() => {
   log(
     `Pi Planner ${app.getVersion()} gestart${dryRun ? ' (proefmodus: niet echt uitzetten)' : ''}`,
   );
+  if (gpuOff) log('Grafisch: zonder hardwareversnelling (PI_PLANNER_GPU=off)');
+  else if (piGraphics) log('Grafisch: ANGLE op OpenGL ES (Raspberry Pi)');
   // De kalender-UI heeft geen browserrechten nodig (camera, meldingen, ...).
   session.defaultSession.setPermissionRequestHandler((_wc, _perm, callback) => callback(false));
   // Geen standaardmenu: dat bevat sneltoetsen als Ctrl+R (pagina herladen) en
@@ -314,6 +330,11 @@ app.whenReady().then(() => {
   if (process.env.PI_PLANNER_SMOKE) {
     void runSmokeChecks(mainWindow, process.env.PI_PLANNER_SMOKE, () => miro);
   }
+});
+
+app.on('child-process-gone', (_event, details) => {
+  if (details.type === 'GPU')
+    log(`GPU-proces gestopt (${details.reason}, code ${details.exitCode})`);
 });
 
 app.on('second-instance', () => {

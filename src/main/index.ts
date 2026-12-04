@@ -64,6 +64,10 @@ if (gpu.off) {
   app.disableHardwareAcceleration();
   // Ook geen hardware-videodecodering proberen (vaInitialize-meldingen).
   app.commandLine.appendSwitch('disable-accelerated-video-decode');
+  // Geen SwiftShader (software-imitatie van de GPU, alleen nodig voor WebGL):
+  // de kalender gebruikt geen WebGL, en op een Pi 3 kan het GPU-proces daarmee
+  // vastlopen. Tekenen gebeurt dan gewoon in software.
+  app.commandLine.appendSwitch('disable-software-rasterizer');
 } else if (gpu.angleGles) {
   app.commandLine.appendSwitch('use-angle', 'gles');
 }

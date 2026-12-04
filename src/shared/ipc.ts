@@ -1,4 +1,12 @@
-import type { AppInfo, CalendarEvent, ConfigState, SyncStatus } from './types';
+import type {
+  AppInfo,
+  AppShortcut,
+  CalendarEvent,
+  ConfigState,
+  MiroBounds,
+  MiroState,
+  SyncStatus,
+} from './types';
 
 /**
  * Namen van IPC-kanalen tussen hoofdproces en preload. De preload mag alleen
@@ -11,8 +19,16 @@ export type IpcInvokeChannel =
   | 'config:reload'
   | 'calendar:get-events'
   | 'calendar:get-status'
-  | 'calendar:refresh';
-export type IpcEventChannel = 'config:changed' | 'calendar:events-updated' | 'calendar:sync-status';
+  | 'calendar:refresh'
+  | 'miro:set-bounds'
+  | 'miro:reload'
+  | 'miro:get-state';
+export type IpcEventChannel =
+  | 'config:changed'
+  | 'calendar:events-updated'
+  | 'calendar:sync-status'
+  | 'miro:state'
+  | 'app:shortcut';
 
 /** De API die de preload als `window.piPlanner` aan de renderer geeft. */
 export interface PiPlannerApi {
@@ -29,4 +45,12 @@ export interface PiPlannerApi {
   onSyncStatus(listener: (status: SyncStatus) => void): () => void;
   /** Nu verversen (Ctrl+R). */
   refreshCalendar(): Promise<void>;
+  /** Plek van het Miro-kader in het venster; null verbergt het Miro-paneel. */
+  setMiroBounds(bounds: MiroBounds | null): Promise<void>;
+  /** Miro opnieuw laden (knop, Ctrl+Shift+R, "Opnieuw proberen"). */
+  reloadMiro(): Promise<void>;
+  getMiroState(): Promise<MiroState | null>;
+  onMiroState(listener: (state: MiroState) => void): () => void;
+  /** Sneltoetsen die het hoofdproces afvangt, ook als Miro de focus heeft. */
+  onShortcut(listener: (shortcut: AppShortcut) => void): () => void;
 }

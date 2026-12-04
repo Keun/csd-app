@@ -94,3 +94,20 @@ export interface AppInfo {
   isDev: boolean;
   theme: Theme;
 }
+
+/** Sneltoetsen die het hoofdproces afvangt (ook als Miro de focus heeft). */
+export type AppShortcut = 'toggle-miro' | 'reload-miro' | 'refresh-calendar';
+
+/** Toestand van het Miro-paneel. */
+export type MiroState =
+  | { state: 'loading' }
+  | { state: 'ready' }
+  | { state: 'error'; message: string; retryInSeconds: number | null };
+
+/** Plek van het Miro-paneel in het venster (CSS-pixels), of null = verbergen. */
+export interface MiroBounds {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}

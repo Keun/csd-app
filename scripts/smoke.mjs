@@ -19,7 +19,7 @@ const child = spawn(electronPath, ['.', '--windowed', ...(configArg ? [configArg
 let out = '';
 child.stdout.on('data', (d) => (out += d));
 child.stderr.on('data', (d) => process.stderr.write(d));
-const timeout = setTimeout(() => child.kill(), 30_000);
+const timeout = setTimeout(() => child.kill(), 90_000);
 
 child.on('exit', () => {
   clearTimeout(timeout);

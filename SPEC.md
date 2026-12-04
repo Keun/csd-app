@@ -146,7 +146,7 @@ Het scherm bestaat uit een smalle bovenbalk over de volle breedte, met daaronder
 - Een `WebContentsView` die `miroBoardUrl` laadt, met afgeronde hoeken (12 px) en 12 px marge, zodat het als een venster in het geheel oogt. Positie herberekenen bij `resize`.
 - `partition: 'persist:miro'`: de eerste keer log je in, daarna blijft de sessie bewaard.
 - Volledig bedienbaar met muis, toetsenbord en touch. Pop-ups (bijv. Google-login) openen in een klein modaal venster; alle andere externe links worden geblokkeerd, zodat je niet uit de kiosk kunt navigeren.
-- Zolang Miro laadt een skeleton met spinner; bij laadfout of geen netwerk een nette melding met knop "Opnieuw proberen". Herlaadknop in de bovenbalk.
+- Zolang Miro laadt een skeleton met spinner; bij laadfout of geen netwerk een nette melding met knop "Opnieuw proberen". Herlaadknop in de bovenbalk. Na een fout probeert de app het ook vanzelf opnieuw (na 15 s, 30 s, daarna elke minuut), zodat Miro verschijnt zodra het netwerk na het opstarten klaar is.
 - User-agent van een gewone desktop-Chrome instellen als Miro anders een "browser niet ondersteund"-melding geeft.
 - Alternatief als het bord alleen bekeken hoeft te worden: `https://miro.com/app/live-embed/<board-id>/` (vereist dat het bord gedeeld is). Standaard de volledige bord-URL gebruiken.
 - Sneltoets `Ctrl+M` of de knop in de bovenbalk schakelt Miro aan/uit (geanimeerde overgang van 300 ms).

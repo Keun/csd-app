@@ -2,6 +2,7 @@ import { resolveTheme } from '../shared/theme';
 import type { CalendarEvent, PublicConfig, SyncStatus } from '../shared/types';
 import { openSheet, type SheetContent } from './components/event-sheet';
 import { createMenubar, type ViewName } from './components/menubar';
+import { createMiroPanel } from './components/miro-panel';
 import { fitMonthCells, renderMonthView } from './components/month-view';
 import { renderUpcomingList } from './components/upcoming-list';
 import { renderYearView } from './components/year-view';
@@ -55,6 +56,7 @@ export function mountApp(root: HTMLElement, config: PublicConfig): () => void {
       void refresh();
     },
     onToggleMiro: () => toggleMiro(),
+    onReloadMiro: () => void api.reloadMiro(),
   });
 
   const title = h('h1', { class: 'planner__title' });
@@ -80,27 +82,14 @@ export function mountApp(root: HTMLElement, config: PublicConfig): () => void {
     viewHost,
   );
 
-  // Plek voor het Miro-paneel (de WebContentsView komt in fase 5 hierover).
-  const miroSlot = h(
-    'aside',
-    { class: 'miro-slot', attrs: { 'aria-label': 'Miro-bord' } },
-    h(
-      'div',
-      { class: 'miro-frame' },
-      h(
-        'div',
-        { class: 'miro-skeleton' },
-        h('span', { class: 'spinner' }),
-        h('p', {}, 'Miro-bord'),
-      ),
-    ),
-  );
+  // Het Miro-kader; het hoofdproces legt het echte bord eroverheen.
+  const miro = createMiroPanel({ onRetry: () => void api.reloadMiro() });
 
   const app = h(
     'div',
     { class: 'app' },
     menubar.el,
-    h('div', { class: 'workspace' }, planner, miroSlot),
+    h('div', { class: 'workspace' }, planner, miro.el),
   );
   app.style.setProperty('--miro-percent', `${config.miroWidthPercent}%`);
   root.replaceChildren(app);
@@ -243,12 +232,60 @@ export function mountApp(root: HTMLElement, config: PublicConfig): () => void {
 
   // --- Miro tonen/verbergen ------------------------------------------------
 
+  // Tijdens de overgang (300 ms) staat het bord even weg: een view per frame
+  // verschuiven hapert op de Pi. Daarna komt het precies over het kader terug.
+  let miroAnimating = false;
+  let miroAnimationTimer: ReturnType<typeof setTimeout> | null = null;
+
+  function syncMiroBounds(): void {
+    const bounds = state.miroVisible && !miroAnimating ? miro.bounds() : null;
+    void api.setMiroBounds(bounds);
+  }
+
+  function endMiroAnimation(): void {
+    if (miroAnimationTimer) clearTimeout(miroAnimationTimer);
+    miroAnimationTimer = null;
+    if (!miroAnimating) return;
+    miroAnimating = false;
+    syncMiroBounds();
+    if (state.view === 'month') fitMonthCells(viewHost);
+  }
+
   function toggleMiro(): void {
     state.miroVisible = !state.miroVisible;
+    miroAnimating = true;
+    syncMiroBounds();
     app.dataset.miro = state.miroVisible ? 'visible' : 'hidden';
     renderMenubar();
+    // transitionend komt niet als effecten uit staan; dan na de duur zelf afronden.
+    if (miroAnimationTimer) clearTimeout(miroAnimationTimer);
+    miroAnimationTimer = setTimeout(endMiroAnimation, 400);
   }
   app.dataset.miro = state.miroVisible ? 'visible' : 'hidden';
+
+  miro.el.addEventListener('transitionend', (e) => {
+    if (e.target === miro.el && e.propertyName === 'flex-basis') endMiroAnimation();
+  });
+  const miroObserver = new ResizeObserver(() => {
+    if (!miroAnimating) syncMiroBounds();
+  });
+  miroObserver.observe(miro.frame);
+  const onWindowResize = () => syncMiroBounds();
+  window.addEventListener('resize', onWindowResize);
+  cleanups.push(() => {
+    miroObserver.disconnect();
+    window.removeEventListener('resize', onWindowResize);
+    if (miroAnimationTimer) clearTimeout(miroAnimationTimer);
+    void api.setMiroBounds(null);
+  });
+
+  cleanups.push(api.onMiroState((s) => miro.setState(s)));
+  void api.getMiroState().then((s) => miro.setState(s));
+  cleanups.push(
+    api.onShortcut((shortcut) => {
+      if (shortcut === 'toggle-miro') toggleMiro();
+    }),
+  );
 
   // --- Toetsen, vegen en inactiviteit ---------------------------------------
 
@@ -267,11 +304,6 @@ export function mountApp(root: HTMLElement, config: PublicConfig): () => void {
         e.preventDefault();
         closeSheet();
       }
-      return;
-    }
-    if (e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'm') {
-      e.preventDefault();
-      toggleMiro();
       return;
     }
     if (closeSheet || e.ctrlKey || e.altKey || e.metaKey) return;

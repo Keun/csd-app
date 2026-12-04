@@ -1,13 +1,23 @@
-import { app, BrowserWindow, ipcMain, powerMonitor, powerSaveBlocker, session } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  ipcMain,
+  Menu,
+  powerMonitor,
+  powerSaveBlocker,
+  session,
+} from 'electron';
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { resolveTheme, WINDOW_BACKGROUND } from '../shared/theme';
 import type { IpcEventChannel, IpcInvokeChannel } from '../shared/ipc';
-import type { AppInfo, Config, ConfigState } from '../shared/types';
+import type { AppInfo, AppShortcut, Config, ConfigState } from '../shared/types';
 import { combineSources, type AgendaSource } from './agenda';
 import { CalendarService, fetchIcs, fileCache } from './calendar';
 import { ExcelAgendaService, nodeExcelDeps } from './excel-agenda';
 import { ensureConfigFile, loadConfigFile, toPublicConfig } from './config';
+import { matchShortcut } from './keys';
+import { MiroPanel } from './miro';
 import { runSmokeChecks } from './smoke';
 
 const argv = process.argv;
@@ -33,6 +43,7 @@ let mainWindow: BrowserWindow | null = null;
 let config: Config | null = null;
 let configState: ConfigState;
 let calendar: AgendaSource | null = null;
+let miro: MiroPanel | null = null;
 
 function handle(channel: IpcInvokeChannel, fn: (...args: unknown[]) => unknown): void {
   ipcMain.handle(channel, (_event, ...args: unknown[]) => fn(...args));
@@ -76,6 +87,42 @@ function startCalendar(): void {
   calendar.onEventsUpdated((revision) => send('calendar:events-updated', revision));
   calendar.onStatus((status) => send('calendar:sync-status', status));
   calendar.start();
+}
+
+/** Miro-paneel aanmaken, bijwerken of weghalen volgens de huidige config. */
+function syncMiro(): void {
+  if (!mainWindow) return;
+  if (!config) {
+    miro?.destroy();
+    miro = null;
+    return;
+  }
+  if (miro) {
+    miro.setUrl(config.miroBoardUrl);
+    return;
+  }
+  miro = new MiroPanel(mainWindow, {
+    url: config.miroBoardUrl,
+    backgroundColor: WINDOW_BACKGROUND[currentTheme()],
+    onState: (state) => send('miro:state', state),
+    onBeforeInput: onBeforeInput,
+    log,
+  });
+  miro.start();
+}
+
+function runShortcut(shortcut: AppShortcut): void {
+  if (shortcut === 'reload-miro') miro?.reload();
+  else if (shortcut === 'refresh-calendar') void calendar?.syncNow();
+  else send('app:shortcut', shortcut); // Miro tonen/verbergen: de renderer regelt de lay-out
+}
+
+/** Sneltoetsen van de app, zowel in de kalender als in Miro. */
+function onBeforeInput(event: Electron.Event, input: Electron.Input): void {
+  const shortcut = matchShortcut(input);
+  if (!shortcut) return;
+  event.preventDefault();
+  runShortcut(shortcut);
 }
 
 function isYear(v: unknown): v is number {
@@ -148,6 +195,7 @@ function createWindow(): BrowserWindow {
 
   // De kalender-UI navigeert nooit weg en opent geen eigen vensters.
   win.webContents.on('will-navigate', (event) => event.preventDefault());
+  win.webContents.on('before-input-event', onBeforeInput);
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
 
   win.once('ready-to-show', () => win.show());
@@ -163,6 +211,14 @@ function createWindow(): BrowserWindow {
 app.whenReady().then(() => {
   // De kalender-UI heeft geen browserrechten nodig (camera, meldingen, ...).
   session.defaultSession.setPermissionRequestHandler((_wc, _perm, callback) => callback(false));
+  // Geen standaardmenu: dat bevat sneltoetsen als Ctrl+R (pagina herladen) en
+  // DevTools. Alleen bewerken (knippen/plakken) en op macOS het app-menu.
+  Menu.setApplicationMenu(
+    Menu.buildFromTemplate([
+      ...(process.platform === 'darwin' ? [{ role: 'appMenu' as const }] : []),
+      { role: 'editMenu' as const },
+    ]),
+  );
 
   configState = loadConfig();
   handle('app:get-info', (): AppInfo => ({ isDev, theme: currentTheme() }));
@@ -170,6 +226,7 @@ app.whenReady().then(() => {
   handle('config:reload', () => {
     configState = loadConfig();
     startCalendar();
+    syncMiro();
     send('config:changed', configState);
     return configState;
   });
@@ -181,6 +238,9 @@ app.whenReady().then(() => {
   handle('calendar:refresh', async () => {
     await calendar?.syncNow();
   });
+  handle('miro:set-bounds', (bounds) => miro?.setBounds(bounds));
+  handle('miro:reload', () => miro?.reload());
+  handle('miro:get-state', () => miro?.getState() ?? null);
 
   startCalendar();
   // Na sluimerstand kunnen timers stil hebben gestaan.
@@ -188,9 +248,10 @@ app.whenReady().then(() => {
 
   powerSaveBlocker.start('prevent-display-sleep');
   mainWindow = createWindow();
+  syncMiro();
 
   if (process.env.PI_PLANNER_SMOKE) {
-    void runSmokeChecks(mainWindow, process.env.PI_PLANNER_SMOKE);
+    void runSmokeChecks(mainWindow, process.env.PI_PLANNER_SMOKE, () => miro);
   }
 });
 

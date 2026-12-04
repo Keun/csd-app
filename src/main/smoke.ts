@@ -1,4 +1,5 @@
 import { app, type BrowserWindow } from 'electron';
+import type { MiroPanel } from './miro';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -41,7 +42,7 @@ async function runScenarios(win: BrowserWindow, scenarios: Scenario[], dir: stri
       document.querySelector('.segmented__item[data-view="' + sc.view + '"]')?.click();
       const app = document.querySelector('.app');
       if (app && (app.dataset.miro === 'visible') !== sc.miro) {
-        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', ctrlKey: true }));
+        document.querySelector('.icon-button[aria-label="Miro"]')?.click();
       }
       if (sc.theme) document.documentElement.dataset.theme = sc.theme;
       await sleep(450);
@@ -84,7 +85,61 @@ async function runScenarios(win: BrowserWindow, scenarios: Scenario[], dir: stri
  * Node-toegang is en dat de CSP actief is, maakt een schermafdruk en sluit af.
  * Alleen actief met de omgevingsvariabele PI_PLANNER_SMOKE (= pad voor de PNG).
  */
-export async function runSmokeChecks(win: BrowserWindow, screenshotPath: string): Promise<void> {
+/**
+ * Miro: wachten tot het bord geladen is (of faalt), plek controleren en in de
+ * echte Miro-pagina proberen weg te navigeren en een extern venster te openen.
+ */
+async function checkMiro(win: BrowserWindow, getMiro: () => MiroPanel | null, shotPath: string) {
+  const deadline = Date.now() + 30_000;
+  let miro = getMiro();
+  while (miro && miro.getState().state === 'loading' && Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 250));
+    miro = getMiro();
+  }
+  const wc = miro?.webContents;
+  if (!miro || !wc) return { present: false };
+  const state = miro.getState();
+  const frame: unknown = await win.webContents.executeJavaScript(`(() => {
+    const f = document.querySelector('.miro-frame');
+    if (!f) return null;
+    const r = f.getBoundingClientRect();
+    return { x: Math.round(r.left + f.clientLeft), y: Math.round(r.top + f.clientTop), width: f.clientWidth, height: f.clientHeight };
+  })()`);
+  const result: Record<string, unknown> = {
+    present: true,
+    state,
+    host: new URL(wc.getURL() || 'about:blank').hostname,
+    userAgentHasElectron: /Electron/.test(wc.getUserAgent()),
+    frame,
+    layout: miro.layoutInfo(),
+  };
+  // Miro verbergen en weer tonen (knop in de bovenbalk), daarna opnieuw meten.
+  const click = `document.querySelector('.icon-button[aria-label="Miro"]').click(); true`;
+  await win.webContents.executeJavaScript(click);
+  await new Promise((r) => setTimeout(r, 600));
+  result.layoutHidden = miro.layoutInfo();
+  await win.webContents.executeJavaScript(click);
+  await new Promise((r) => setTimeout(r, 600));
+  result.layoutShownAgain = miro.layoutInfo();
+  if (state.state === 'ready') {
+    await new Promise((r) => setTimeout(r, 3000));
+    writeFileSync(shotPath, (await wc.capturePage()).toPNG());
+    const before = wc.getURL();
+    result.windowOpenBlocked = await wc.executeJavaScript(
+      `window.open('https://example.org/', '_blank') === null`,
+    );
+    await wc.executeJavaScript(`location.href = 'https://example.org/'; true`);
+    await new Promise((r) => setTimeout(r, 1500));
+    result.navigationBlocked = wc.getURL() === before;
+  }
+  return result;
+}
+
+export async function runSmokeChecks(
+  win: BrowserWindow,
+  screenshotPath: string,
+  getMiro: () => MiroPanel | null = () => null,
+): Promise<void> {
   const wc = win.webContents;
   wc.on('render-process-gone', (_e, d) =>
     process.stderr.write(`SMOKE renderer weg: ${d.reason}\n`),
@@ -142,6 +197,10 @@ export async function runSmokeChecks(win: BrowserWindow, screenshotPath: string)
     };
   })()`);
 
+  stage('agenda klaar');
+  const miro = await checkMiro(win, getMiro, screenshotPath.replace(/\.png$/, '-miro.png'));
+  stage('miro klaar');
+
   const scenariosJson = process.env.PI_PLANNER_SMOKE_SCENARIOS;
   const scenarios = scenariosJson
     ? await runScenarios(
@@ -156,7 +215,7 @@ export async function runSmokeChecks(win: BrowserWindow, screenshotPath: string)
   writeFileSync(screenshotPath, image.toPNG());
 
   process.stdout.write(
-    `SMOKE_RESULT ${JSON.stringify({ ...(result as object), calendar, scenarios, window: { width, height } })}\n`,
+    `SMOKE_RESULT ${JSON.stringify({ ...(result as object), calendar, miro, scenarios, window: { width, height } })}\n`,
   );
   app.exit(0);
 }

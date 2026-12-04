@@ -14,6 +14,7 @@ const VIEWS: { id: ViewName; label: string }[] = [
 export interface MenubarHandlers {
   onView(view: ViewName): void;
   onToggleMiro(): void;
+  onReloadMiro(): void;
 }
 
 export interface MenubarState {
@@ -62,6 +63,20 @@ export function createMenubar(fmt: Formatters, handlers: MenubarHandlers) {
   );
   miroButton.addEventListener('click', handlers.onToggleMiro);
 
+  const reloadButton = h(
+    'button',
+    {
+      class: 'icon-button',
+      attrs: {
+        type: 'button',
+        title: 'Miro herladen (Ctrl+Shift+R)',
+        'aria-label': 'Miro herladen',
+      },
+    },
+    icon('rotate-cw', 16),
+  );
+  reloadButton.addEventListener('click', handlers.onReloadMiro);
+
   const clock = h('span', { class: 'menubar__clock' });
 
   const el = h(
@@ -69,7 +84,7 @@ export function createMenubar(fmt: Formatters, handlers: MenubarHandlers) {
     { class: 'menubar glass' },
     h('div', { class: 'menubar__left' }, h('span', { class: 'menubar__app' }, 'Pi Planner'), week),
     h('div', { class: 'menubar__center' }, segmented),
-    h('div', { class: 'menubar__right' }, status, miroButton, clock),
+    h('div', { class: 'menubar__right' }, status, reloadButton, miroButton, clock),
   );
 
   /** "14:05" vandaag, anders "2 dec 08:47". */
@@ -105,6 +120,7 @@ export function createMenubar(fmt: Formatters, handlers: MenubarHandlers) {
     statusDot.dataset.tone = tone;
     statusText.textContent = text;
     status.title = [state.status?.message, state.status?.detail].filter(Boolean).join('\n');
+    reloadButton.hidden = !state.miroVisible;
     miroButton.classList.toggle('is-active', state.miroVisible);
     miroButton.setAttribute('aria-pressed', String(state.miroVisible));
     clock.textContent = fmt.clock(state.now);

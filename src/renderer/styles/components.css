@@ -937,17 +937,40 @@
   overflow: hidden;
 }
 
-.miro-skeleton {
+.miro-status {
   display: grid;
   place-content: center;
   justify-items: center;
   gap: var(--space-1);
   height: 100%;
+  padding: var(--space-3);
   color: var(--color-text-secondary);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
+  text-align: center;
 }
 
-.miro-skeleton p {
+.miro-status p {
   margin: 0;
+  max-width: 36ch;
+}
+
+.miro-status__icon {
+  color: var(--color-orange);
+}
+
+.miro-status__title {
+  color: var(--color-text);
+  font-size: var(--font-size-heading);
+  font-weight: var(--font-weight-heading);
+}
+
+.miro-status__hint {
+  font-size: var(--font-size-label);
+}
+
+.miro-status .button {
+  margin-top: var(--space-1);
 }
 
 .spinner {

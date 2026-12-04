@@ -205,7 +205,7 @@ Eén script, `deploy/install.sh`, zet een verse Pi in één keer klaar. Het scri
    - **labwc** (standaard op recente Pi OS): regel toevoegen aan `~/.config/labwc/autostart`.
    - **wayfire** (oudere Bookworm): `[autostart]`-sectie in `~/.config/wayfire.ini`.
    - **X11/LXDE**: `~/.config/autostart/pi-planner.desktop`.
-7. Test of `systemctl poweroff --dry-run` zonder wachtwoord mag. Zo niet: installeert `/etc/sudoers.d/010-pi-planner-poweroff` met alleen `<gebruiker> ALL=(root) NOPASSWD: /usr/bin/systemctl poweroff` en controleert die met `visudo -c`.
+7. Test of uitzetten zonder wachtwoord mag (`pkcheck --action-id org.freedesktop.login1.power-off`; `systemctl --dry-run poweroff` controleert de rechten niet). Zo niet: installeert `/etc/sudoers.d/010-pi-planner-poweroff` met alleen `<gebruiker> ALL=(root) NOPASSWD: /usr/bin/systemctl poweroff` en controleert die met `visudo -c`.
 8. Maakt `~/Jaarplanning` aan en deelt die via Samba als netwerkmap `Jaarplanning` (schrijfbaar voor de Pi-gebruiker, `smbpasswd` interactief), zodat een nieuwe jaarplanning vanaf een laptop in de map gezet kan worden.
 9. Meldt: "Klaar. Herstart met `sudo reboot`."
 
@@ -217,7 +217,9 @@ Eén script, `deploy/install.sh`, zet een verse Pi in één keer klaar. Het scri
 cd "$(dirname "$0")/.."
 sleep 3
 while true; do
-  npx electron . --kiosk --ozone-platform-hint=auto
+  # het Electron-programma zelf (geen npx-wrapper), zodat stopsignalen aankomen
+  node_modules/electron/dist/electron . --ozone-platform-hint=auto &
+  wait $!
   code=$?
   # exit 0 = gebruiker koos 'Sluit app' of 'Zet uit' -> niet herstarten
   [ "$code" -eq 0 ] && break
@@ -304,6 +306,6 @@ zag), en een git-commit. Wacht op mijn "ga door" voor de volgende fase.
 ### Testen op de Pi
 
 1. `git clone` (of kopieer) het project naar `/home/<gebruiker>/pi-planner`.
-2. `bash deploy/install.sh` en vul de iCal-link en Miro-URL in.
+2. `bash deploy/install.sh` en vul de Miro-URL (en optioneel een iCal-link) en het wachtwoord voor de netwerkmap in.
 3. `sudo reboot`, eenmalig inloggen bij Miro in het rechterpaneel.
-4. Controleer: afspraak toevoegen in je agenda → binnen enkele minuten zichtbaar; stekker uit het netwerk → oranje status, planning blijft staan; Ctrl+Alt+Q → Zet uit.
+4. Controleer: nieuwe versie van de jaarplanning in de netwerkmap zetten → binnen enkele seconden zichtbaar; stekker uit het netwerk → oranje status, planning blijft staan; Ctrl+Alt+Q → Zet uit.

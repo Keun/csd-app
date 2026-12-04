@@ -19,6 +19,7 @@ import { ExcelAgendaService, nodeExcelDeps } from './excel-agenda';
 import { ensureConfigFile, loadConfigFile, toPublicConfig } from './config';
 import { parseShortcut } from '../shared/shortcut';
 import { matchShortcut } from './keys';
+import { createLogger, logDirectory } from './logger';
 import { isDryRun, powerOff, runCommand } from './power';
 import { MiroPanel } from './miro';
 import { runSmokeChecks } from './smoke';
@@ -56,10 +57,18 @@ function handle(channel: IpcInvokeChannel, fn: (...args: unknown[]) => unknown):
   ipcMain.handle(channel, (_event, ...args: unknown[]) => fn(...args));
 }
 
-function log(message: string): void {
-  // Logbestand met rotatie volgt in fase 7. Nooit links loggen.
-  console.log(`[pi-planner] ${new Date().toISOString()} ${message}`);
-}
+// Logboek (nooit links loggen). Bij tests in de testmap, in ontwikkelmodus
+// alleen de console.
+const log = createLogger({
+  toFile: !isDev || Boolean(process.env.PI_PLANNER_LOG_DIR),
+  toConsole: true,
+  dir: process.env.PI_PLANNER_USER_DATA
+    ? join(resolve(process.env.PI_PLANNER_USER_DATA), 'logs')
+    : logDirectory(process.env),
+});
+
+process.on('uncaughtException', (e) => log(`Onverwachte fout: ${e.stack ?? e.message}`));
+process.on('unhandledRejection', (e) => log(`Onverwerkte fout: ${String(e)}`));
 
 /** (Her)start de kalendermotor met de huidige config. */
 function startCalendar(): void {
@@ -235,6 +244,12 @@ function createWindow(): BrowserWindow {
 
   win.once('ready-to-show', () => win.show());
 
+  // Kalender vastgelopen? Opnieuw laden in plaats van een leeg scherm.
+  win.webContents.on('render-process-gone', (_e, details) => {
+    log(`Kalenderweergave gestopt (${details.reason}); opnieuw laden`);
+    if (details.reason !== 'clean-exit') setTimeout(() => win.webContents.reload(), 1000);
+  });
+
   if (devServerUrl) {
     void win.loadURL(devServerUrl);
   } else {
@@ -244,6 +259,9 @@ function createWindow(): BrowserWindow {
 }
 
 app.whenReady().then(() => {
+  log(
+    `Pi Planner ${app.getVersion()} gestart${dryRun ? ' (proefmodus: niet echt uitzetten)' : ''}`,
+  );
   // De kalender-UI heeft geen browserrechten nodig (camera, meldingen, ...).
   session.defaultSession.setPermissionRequestHandler((_wc, _perm, callback) => callback(false));
   // Geen standaardmenu: dat bevat sneltoetsen als Ctrl+R (pagina herladen) en

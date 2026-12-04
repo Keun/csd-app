@@ -1,0 +1,28 @@
+# Pi Planner als systemd-gebruikersdienst.
+#
+# NIET standaard in gebruik: install.sh start de app via de autostart van het
+# bureaublad (labwc, wayfire of LXDE), want daar zijn de beeldscherm-
+# variabelen gegarandeerd aanwezig. Deze dienst is een alternatief voor wie
+# hem liever met systemctl beheert. Inschakelen (en de autostart-regel dan
+# weghalen, anders start de app twee keer):
+#
+#   mkdir -p ~/.config/systemd/user
+#   cp deploy/pi-planner.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now pi-planner
+#
+# Ga ervan uit dat het project in ~/pi-planner staat; pas anders ExecStart aan.
+
+[Unit]
+Description=Pi Planner (planningsscherm)
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+ExecStart=%h/pi-planner/deploy/start.sh
+# start.sh herstart zelf na een crash en stopt bij "Sluit app" (code 0).
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=graphical-session.target

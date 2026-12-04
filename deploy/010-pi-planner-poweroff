@@ -1,0 +1,4 @@
+# Pi Planner: deze gebruiker mag de Pi uitzetten zonder wachtwoord, en verder niets.
+# Wordt door deploy/install.sh geïnstalleerd als /etc/sudoers.d/010-pi-planner-poweroff
+# (__USER__ wordt vervangen door de gebruikersnaam; gecontroleerd met visudo -c).
+__USER__ ALL=(root) NOPASSWD: /usr/bin/systemctl poweroff

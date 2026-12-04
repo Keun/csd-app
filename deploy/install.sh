@@ -3,6 +3,9 @@
 #
 #   bash deploy/install.sh
 #
+# Standaard draait de kalender in Firefox (browsermodus, deploy/start-web.sh).
+# De Electron-app (met Miro) i.p.v. Firefox: PI_PLANNER_MODE=electron bash deploy/install.sh
+#
 # Draai als de gewone gebruiker (niet met sudo); het script vraagt zelf om
 # sudo waar nodig. Mag vaker draaien: wat al klaar is, wordt overgeslagen.
 set -Eeuo pipefail
@@ -13,7 +16,12 @@ CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/pi-planner"
 CONFIG_FILE="$CONFIG_DIR/config.json"
 AGENDA_DIR="$HOME/Jaarplanning"
 SHARE_NAME="Jaarplanning"
-START_SCRIPT="$APP_DIR/deploy/start.sh"
+MODE="${PI_PLANNER_MODE:-browser}"
+case "$MODE" in
+  browser) START_SCRIPT="$APP_DIR/deploy/start-web.sh" ;;
+  electron) START_SCRIPT="$APP_DIR/deploy/start.sh" ;;
+  *) printf 'PI_PLANNER_MODE moet "browser" of "electron" zijn.\n' >&2; exit 1 ;;
+esac
 SUDOERS_FILE="/etc/sudoers.d/010-pi-planner-poweroff"
 NODE_MAJOR=22
 NODE_MIN="22.12.0"
@@ -84,6 +92,16 @@ else
   apt_install nodejs
   info "Node.js $(node --version) geïnstalleerd."
 fi
+if [ "$MODE" = browser ]; then
+  if command -v firefox >/dev/null || command -v firefox-esr >/dev/null; then
+    info "Firefox is al aanwezig."
+  else
+    info "Firefox installeren (browsermodus)."
+    sudo apt-get update
+    apt_install firefox || apt_install firefox-esr
+  fi
+  apt_install curl
+fi
 
 # --- 3. App bouwen -----------------------------------------------------------
 step "App installeren en bouwen (npm ci, npm run build)"
@@ -92,10 +110,18 @@ npm ci --no-audit --no-fund
 # Electron (vanaf versie 45) downloadt het programma niet meer tijdens npm ci,
 # maar pas bij het eerste gebruik. start.sh start het programma direct, dus
 # hier expliciet downloaden (voor deze Pi: linux-arm64).
-node "$APP_DIR/node_modules/electron/install.js"
+# (Alleen nodig voor de Electron-app, niet voor de browsermodus.)
+if [ "$MODE" = electron ]; then
+  node "$APP_DIR/node_modules/electron/install.js"
+fi
 npm run build
-for required in "$APP_DIR/dist/main/index.js" "$APP_DIR/dist/renderer/index.html" \
-  "$APP_DIR/node_modules/electron/dist/electron"; do
+required_files=("$APP_DIR/dist/renderer/index.html")
+if [ "$MODE" = electron ]; then
+  required_files+=("$APP_DIR/dist/main/index.js" "$APP_DIR/node_modules/electron/dist/electron")
+else
+  required_files+=("$APP_DIR/dist/main/web.js")
+fi
+for required in "${required_files[@]}"; do
   [ -e "$required" ] || fail "Na het bouwen ontbreekt $required."
 done
 # Welke versie is gebouwd? (komt in het logboek van de app)
@@ -107,8 +133,8 @@ if [ -f "$sandbox" ]; then
   sudo chown root:root "$sandbox"
   sudo chmod 4755 "$sandbox"
 fi
-chmod +x "$START_SCRIPT"
-info "Gebouwd in $APP_DIR/dist."
+chmod +x "$APP_DIR/deploy/start.sh" "$APP_DIR/deploy/start-web.sh"
+info "Gebouwd in $APP_DIR/dist (modus: $MODE)."
 
 # --- 4. Automatisch inloggen, scherm niet op zwart ---------------------------
 step "Automatisch inloggen en schermbeveiliging uitzetten"
@@ -186,13 +212,16 @@ case "$compositor" in
     elif [ ! -f "$file" ] && [ -f "$system_file" ]; then
       cp "$system_file" "$file"
     fi
-    if ! grep -qsF "$START_SCRIPT" "$file"; then
-      printf '%s &\n' "$START_SCRIPT" >>"$file"
+    # Andere modus eerder ingesteld? Die regel eerst weghalen.
+    if [ -f "$file" ]; then
+      sed -i '\#/deploy/start[-a-z]*\.sh#d' "$file"
     fi
+    printf '%s &\n' "$START_SCRIPT" >>"$file"
     ;;
   wayfire)
     file="$HOME/.config/wayfire.ini"
     touch "$file"
+    sed -i '/^pi_planner = /d' "$file"
     if ! grep -qF "$START_SCRIPT" "$file"; then
       if grep -q '^\[autostart\]' "$file"; then
         sed -i "/^\[autostart\]/a pi_planner = $START_SCRIPT" "$file"
@@ -214,7 +243,7 @@ X-GNOME-Autostart-enabled=true
 EOF
     ;;
 esac
-info "Bureaublad: $compositor ($file)."
+info "Bureaublad: $compositor ($file), start $(basename "$START_SCRIPT")."
 
 # Gebruikt het bureaublad de sneltoets zelf al? (SPEC: bekende valkuilen)
 shortcut="$(node -e 'try{const c=require(process.argv[1]);console.log(c.shutdownShortcut||"Control+Alt+Q")}catch{console.log("Control+Alt+Q")}' "$CONFIG_FILE")"

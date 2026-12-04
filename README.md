@@ -38,8 +38,20 @@ rechts een bedienbaar Miro-bord. Met **Ctrl+Alt+Q** zet je de Pi netjes uit.
 
    Het script mag vaker draaien; wat al klaar is, slaat het over.
 
-3. Herstart: `sudo reboot`. De app start daarna vanzelf schermvullend.
-4. Log eenmalig in bij Miro in het rechterpaneel. De login blijft bewaard.
+3. Herstart: `sudo reboot`. De kalender opent daarna vanzelf schermvullend in Firefox.
+
+### Browsermodus (standaard) of Electron-app
+
+Standaard draait de kalender in **Firefox** (browsermodus): `deploy/start-web.sh`
+start een kleine server (`node dist/main/web.js`) op `http://localhost:8765` en
+opent die pagina in Firefox-kioskmodus. Dit werkt ook op een Pi 3.
+
+- Andere poort: zet `PI_PLANNER_PORT` (in de omgeving van start-web.sh).
+- De server luistert alleen op de Pi zelf (127.0.0.1), niet op het netwerk.
+- Miro werkt alleen in de Electron-app. Die installeer je met
+  `PI_PLANNER_MODE=electron bash deploy/install.sh`; log dan eenmalig in bij
+  Miro in het rechterpaneel.
+- Op je eigen computer proberen: `npm run web` en open `http://localhost:8765`.
 
 ### Wat install.sh doet
 
@@ -90,7 +102,8 @@ Log in met de gebruikersnaam van de Pi en het Samba-wachtwoord uit de installati
 | Esc                            | Sluit een sheet of het afsluitvenster (in Miro: selectie opheffen) |
 
 _Sluit app_ brengt je naar het bureaublad (voor onderhoud). De app start weer
-na een herstart, of met `~/pi-planner/deploy/start.sh &`.
+na een herstart, of met `~/pi-planner/deploy/start-web.sh &` (Electron-app:
+`deploy/start.sh`).
 
 ## Instellingen
 
@@ -139,7 +152,8 @@ sudo reboot
 ## Problemen oplossen
 
 - **Logboek**: `~/.local/state/pi-planner/app.log` (bij 5 MB naar `app.log.1`).
-  Uitvoer van Electron zelf: `console.log` in dezelfde map. Via SSH:
+  Browsermodus: ook `server.log` en `firefox.log`; Electron-app: `console.log`,
+  allemaal in dezelfde map. Via SSH:
   `tail -f ~/.local/state/pi-planner/app.log`
 - **Miro laadt niet**: het paneel toont de reden en probeert het vanzelf
   opnieuw. Inloggen met Google/Microsoft lukt niet? Log in met e-mail en

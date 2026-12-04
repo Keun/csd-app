@@ -9,7 +9,8 @@ const CSP_PROD = [
   "style-src 'self'",
   "font-src 'self'",
   "img-src 'self' data:",
-  "connect-src 'none'",
+  // 'self': in de browsermodus praat de pagina met de lokale server.
+  "connect-src 'self'",
   "base-uri 'none'",
   "form-action 'none'",
   "frame-src 'none'",
@@ -54,6 +55,7 @@ export default defineConfig({
   build: {
     outDir: resolve(__dirname, 'dist/renderer'),
     emptyOutDir: true,
-    target: 'chrome140',
+    // Electron (Chromium) én Firefox (browsermodus op de Pi).
+    target: ['chrome140', 'firefox128'],
   },
 });

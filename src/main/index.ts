@@ -14,9 +14,8 @@ import { join, resolve } from 'node:path';
 import { resolveTheme, WINDOW_BACKGROUND } from '../shared/theme';
 import type { IpcEventChannel, IpcInvokeChannel } from '../shared/ipc';
 import type { AppInfo, AppShortcut, Config, ConfigState } from '../shared/types';
-import { combineSources, type AgendaSource } from './agenda';
-import { CalendarService, fetchIcs, fileCache } from './calendar';
-import { ExcelAgendaService, nodeExcelDeps } from './excel-agenda';
+import type { AgendaSource } from './agenda';
+import { createAgenda } from './agenda-setup';
 import { ensureConfigFile, loadConfigFile, toPublicConfig } from './config';
 import { parseShortcut } from '../shared/shortcut';
 import { matchShortcut } from './keys';
@@ -131,31 +130,7 @@ function startCalendar(): void {
   calendar?.stop();
   calendar = null;
   if (!config) return;
-  const userData = app.getPath('userData');
-  const sources: AgendaSource[] = [];
-  if (config.icalUrls.length > 0) {
-    sources.push(
-      new CalendarService(config, {
-        fetchText: fetchIcs,
-        ...fileCache(join(userData, 'cache.json')),
-        now: () => Date.now(),
-        log,
-      }),
-    );
-  }
-  if (config.agendaFolder) {
-    sources.push(
-      new ExcelAgendaService(
-        {
-          folder: config.agendaFolder,
-          timezone: config.timezone,
-          calendarIndex: config.icalUrls.length,
-        },
-        nodeExcelDeps(join(userData, 'jaarplanning-cache.json'), log),
-      ),
-    );
-  }
-  calendar = combineSources(sources, config.timezone);
+  calendar = createAgenda(config, app.getPath('userData'), log);
   calendar.onEventsUpdated((revision) => send('calendar:events-updated', revision));
   calendar.onStatus((status) => send('calendar:sync-status', status));
   calendar.start();

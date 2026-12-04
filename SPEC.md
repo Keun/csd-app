@@ -232,6 +232,14 @@ done
 - Electron-vlaggen voor de Pi: `--ozone-platform-hint=auto` (Wayland), GPU-rasterisatie aan (`enable-gpu-rasterization`, alleen met hardwareversnelling), `disable-features=Translate`, en geen meldingen over de standaardbrowser.
 - Log naar `~/.local/state/pi-planner/app.log` (roteren bij 5 MB) zodat je via SSH kunt zien wat er misging.
 
+**Browsermodus (standaard op de Pi)**: op een Pi 3 crashen de hulpprocessen van Electron/Chromium (wit scherm). Daarom draait de kalender standaard in Firefox:
+
+- `node dist/main/web.js` (`src/main/web.ts`) is een kleine HTTP-server op `127.0.0.1:8765` (`PI_PLANNER_PORT`). Hij levert de gebouwde renderer en een API met dezelfde acties als de preload (`fetch` voor acties, Server-Sent Events voor meldingen). Zelfde config, caches en logboek als de Electron-app.
+- Beveiliging: alleen op 127.0.0.1, Host-header moet `localhost`/`127.0.0.1` op de eigen poort zijn (geen DNS-rebinding), POST-acties vereisen de header `X-Pi-Planner: 1` en geen vreemde `Origin`.
+- In de pagina vervangt `src/renderer/web-api.ts` de preload en vangt de sneltoetsen zelf af. Geen Miro in deze modus.
+- `deploy/start-web.sh` start de server, wacht tot hij antwoordt en opent `firefox --kiosk` met een eigen profiel; server gestopt met code 0 ("Sluit app") sluit ook Firefox, anders opnieuw starten.
+- `install.sh` installeert Firefox en zet `start-web.sh` in de autostart. De Electron-app: `PI_PLANNER_MODE=electron bash deploy/install.sh`.
+
 **Kioskvenster**: `kiosk: true`, `fullscreen: true`, `autoHideMenuBar: true`, `frame: false`, achtergrondkleur gelijk aan het thema (geen witte flits bij start). Voorkom slapen met `powerSaveBlocker.start('prevent-display-sleep')`.
 
 ## Bouwfasen voor Claude Code

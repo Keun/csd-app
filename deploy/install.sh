@@ -243,6 +243,19 @@ X-GNOME-Autostart-enabled=true
 EOF
     ;;
 esac
+# Oude autostart-bestanden van eerdere installaties opruimen (anders start
+# bijv. ook de Electron-app nog via ~/.config/autostart).
+if [ "$compositor" != x11 ] && [ -f "$HOME/.config/autostart/pi-planner.desktop" ]; then
+  rm -f "$HOME/.config/autostart/pi-planner.desktop"
+  info "Oude autostart ~/.config/autostart/pi-planner.desktop verwijderd."
+fi
+if systemctl --user is-enabled pi-planner.service >/dev/null 2>&1; then
+  systemctl --user disable --now pi-planner.service >/dev/null 2>&1 || true
+  info "Systemd-dienst pi-planner uitgezet (de autostart start de app)."
+fi
+# Gekozen modus onthouden: start.sh start alleen bij "electron" de Electron-app.
+mkdir -p "$CONFIG_DIR"
+printf '%s\n' "$MODE" >"$CONFIG_DIR/modus"
 info "Bureaublad: $compositor ($file), start $(basename "$START_SCRIPT")."
 
 # Gebruikt het bureaublad de sneltoets zelf al? (SPEC: bekende valkuilen)

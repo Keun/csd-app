@@ -175,6 +175,9 @@ sudo reboot
   sandbox; de kalenderweergave blijft in de sandbox. Laadt de kalender toch
   niet, dan herlaadt de app hem vanzelf (maximaal 3 keer) en staat de reden in
   `app.log`. Testen met sandbox: `PI_PLANNER_HELPER_SANDBOX=on`.
+- **Start nog de Electron-app?** `deploy/start.sh` start sinds de browsermodus
+  ook gewoon Firefox, tenzij `~/.config/pi-planner/modus` "electron" bevat. Draai
+  `bash deploy/install.sh` om oude autostart-bestanden op te ruimen.
 - **Draait de Pi de nieuwste versie?** Na "Pi Planner … gestart" in `app.log`
   staat de gebouwde versie (git-commit). Na `git pull` altijd
   `bash deploy/install.sh` draaien, anders blijft de oude versie staan.

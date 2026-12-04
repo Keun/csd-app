@@ -6,6 +6,16 @@
 set -uo pipefail
 
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+# Standaard draait Pi Planner in de browser (start-web.sh). Alleen als de
+# Electron-app gekozen is (PI_PLANNER_MODE=electron, of "electron" in
+# ~/.config/pi-planner/modus via install.sh) start dit script Electron. Zo
+# komt ook een oude autostartregel die start.sh aanroept in de browser uit.
+MODE_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/pi-planner/modus"
+mode="${PI_PLANNER_MODE:-$(cat "$MODE_FILE" 2>/dev/null || echo browser)}"
+if [ "$mode" != "electron" ]; then
+  exec "$APP_DIR/deploy/start-web.sh" "$@"
+fi
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/pi-planner"
 LOG="$STATE_DIR/app.log"
 CONSOLE_LOG="$STATE_DIR/console.log"

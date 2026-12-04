@@ -16,6 +16,14 @@ PORT="${PI_PLANNER_PORT:-8765}"
 URL="http://localhost:$PORT/"
 
 mkdir -p "$STATE_DIR"
+# Maar één keer tegelijk (bijv. als twee autostartregels dit script starten).
+if command -v flock >/dev/null; then
+  exec 9>"$STATE_DIR/start-web.lock"
+  if ! flock -n 9; then
+    echo "Pi Planner draait al." >&2
+    exit 0
+  fi
+fi
 log() { printf '%s start-web.sh: %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" >>"$LOG"; }
 die() {
   log "$*"
@@ -25,6 +33,11 @@ die() {
 
 FIREFOX="$(command -v firefox || command -v firefox-esr || true)"
 [ -n "$FIREFOX" ] || die "Firefox ontbreekt. Draai: bash $APP_DIR/deploy/install.sh"
+# Na alleen "git pull" is de browsermodus misschien nog niet gebouwd.
+if [ ! -f "$APP_DIR/dist/main/web.js" ] && [ -d "$APP_DIR/node_modules" ]; then
+  log "browsermodus nog niet gebouwd: npm run build"
+  (cd "$APP_DIR" && npm run build >>"$LOG" 2>&1) || log "bouwen mislukt"
+fi
 [ -f "$APP_DIR/dist/main/web.js" ] || die "app niet gebouwd. Draai: bash $APP_DIR/deploy/install.sh"
 
 # Eigen Firefox-profiel: geen welkomstpagina's, geen "sessie herstellen",

@@ -14,6 +14,6 @@ export function resolveTheme(setting: ThemeSetting, now: Date = new Date()): The
  * tokens.css; tests/theme.test.ts bewaakt dat.
  */
 export const WINDOW_BACKGROUND: Record<Theme, string> = {
-  light: '#F5F5F7',
+  light: '#E3E3E8',
   dark: '#1C1C1E',
 };

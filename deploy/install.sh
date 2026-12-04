@@ -30,7 +30,13 @@ fail() {
   printf '\n\033[31mFout:\033[0m %s\n' "$*" >&2
   exit 1
 }
-trap 'fail "regel $LINENO mislukte (zie de melding hierboven)."' ERR
+trap 'fail "regel $LINENO mislukte (zie de melding hierboven; alles staat ook in $INSTALL_LOG)."' ERR
+
+# Alle uitvoer ook in een logbestand, om bij problemen te kunnen delen.
+INSTALL_LOG="${XDG_STATE_HOME:-$HOME/.local/state}/pi-planner/install.log"
+mkdir -p "$(dirname "$INSTALL_LOG")"
+exec > >(tee -a "$INSTALL_LOG") 2>&1
+printf '\n##### install.sh %s #####\n' "$(date)"
 
 # a >= b (versienummers)
 version_ge() { [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -n1)" = "$2" ]; }
@@ -75,6 +81,10 @@ step "App installeren en bouwen (npm ci, npm run build)"
 cd "$APP_DIR"
 npm ci --no-audit --no-fund
 npm run build
+for required in "$APP_DIR/dist/main/index.js" "$APP_DIR/dist/renderer/index.html" \
+  "$APP_DIR/node_modules/electron/dist/electron"; do
+  [ -e "$required" ] || fail "Na het bouwen ontbreekt $required."
+done
 # Electron gebruikt op Linux de chrome-sandbox-helper; die moet van root zijn
 # met de setuid-bit (anders start Electron niet als user namespaces uit staan).
 sandbox="$APP_DIR/node_modules/electron/dist/chrome-sandbox"

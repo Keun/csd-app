@@ -24,10 +24,14 @@ stop() {
 }
 trap stop TERM INT HUP
 
-if [ ! -x "$ELECTRON" ] || [ ! -f "$APP_DIR/dist/main/index.js" ]; then
-  log "app niet gebouwd: draai deploy/install.sh"
-  exit 1
-fi
+for required in "$ELECTRON" "$APP_DIR/dist/main/index.js"; do
+  if [ ! -e "$required" ]; then
+    msg="app niet (goed) gebouwd: $required ontbreekt. Draai: bash $APP_DIR/deploy/install.sh"
+    log "$msg"
+    echo "Pi Planner: $msg" >&2
+    exit 1
+  fi
+done
 
 cd "$APP_DIR"
 sleep 3

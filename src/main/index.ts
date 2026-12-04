@@ -20,7 +20,14 @@ import { ExcelAgendaService, nodeExcelDeps } from './excel-agenda';
 import { ensureConfigFile, loadConfigFile, toPublicConfig } from './config';
 import { parseShortcut } from '../shared/shortcut';
 import { matchShortcut } from './keys';
-import { clearMarker, decideGpu, GPU_FAILURES_TO_REMEMBER, markerExists, writeMarker } from './gpu';
+import {
+  clearMarker,
+  decideGpu,
+  GPU_FAILURES_TO_REMEMBER,
+  markerExists,
+  relaxHelperSandbox,
+  writeMarker,
+} from './gpu';
 import { createLogger, logDirectory } from './logger';
 import { isDryRun, powerOff, runCommand } from './power';
 import { watchRenderer } from './render-watch';
@@ -52,14 +59,26 @@ function piModel(): string {
 
 // Grafisch (zie gpu.ts). Op de Pi ANGLE op OpenGL ES; werkte de GPU eerder
 // niet, dan meteen zonder hardwareversnelling (geen foutmeldingen bij elke start).
+const model = piModel();
 const gpu = decideGpu({
   env: process.env,
   argv,
   platform: process.platform,
   arch: process.arch,
   markerExists: markerExists(app.getPath('userData')),
-  model: piModel(),
+  model,
 });
+// Pi 3: netwerkdienst in het hoofdproces en GPU-proces zonder sandbox (zie gpu.ts).
+const helpersRelaxed = relaxHelperSandbox({
+  env: process.env,
+  platform: process.platform,
+  arch: process.arch,
+  model,
+});
+if (helpersRelaxed) {
+  app.commandLine.appendSwitch('enable-features', 'NetworkServiceInProcess2');
+  app.commandLine.appendSwitch('disable-gpu-sandbox');
+}
 if (gpu.clearMarker) clearMarker(app.getPath('userData'));
 if (gpu.off) {
   app.disableHardwareAcceleration();
@@ -322,6 +341,8 @@ app.whenReady().then(() => {
     `Pi Planner ${app.getVersion()}${buildVersion()} gestart${dryRun ? ' (proefmodus: niet echt uitzetten)' : ''}`,
   );
   log(`Grafisch: ${gpu.reason}`);
+  if (helpersRelaxed)
+    log('Hulpprocessen: netwerkdienst in de app, GPU-proces zonder sandbox (Pi 3)');
   const mb = (bytes: number): number => Math.round(bytes / 1024 / 1024);
   log(`Geheugen: ${mb(freemem())} MB vrij van ${mb(totalmem())} MB`);
   // De kalender-UI heeft geen browserrechten nodig (camera, meldingen, ...).

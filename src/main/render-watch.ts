@@ -6,6 +6,8 @@ import type { BrowserWindow } from 'electron';
 
 /** Zo lang na het laden moet de kalender zichtbaar zijn (een Pi 3 is traag). */
 export const RENDER_CHECK_MS = 30_000;
+/** Zo lang mag het laden van de pagina duren. */
+export const LOAD_TIMEOUT_MS = 60_000;
 /** Zo vaak opnieuw laden bij een leeg scherm; daarna alleen nog loggen. */
 export const MAX_BLANK_RELOADS = 3;
 
@@ -46,6 +48,34 @@ export function watchRenderer(win: BrowserWindow, log: (line: string) => void): 
     log(`Weergave (${event.level}): ${maskUrls(event.message)}`);
   });
 
+  const reloadBlank = (reason: string): void => {
+    if (blankReloads >= MAX_BLANK_RELOADS) {
+      log(`${reason}; niet meer opnieuw laden, zie de meldingen hierboven`);
+      return;
+    }
+    blankReloads++;
+    log(`${reason}; opnieuw laden (${blankReloads})`);
+    // Reageert de weergave niet, dan na 5 s toch opnieuw laden.
+    const noAnswer = new Promise<never>((_resolve, reject) =>
+      setTimeout(() => reject(new Error('geen antwoord')), 5000),
+    );
+    Promise.race([wc.executeJavaScript(BLANK_DIAGNOSIS), noAnswer])
+      .then((detail: unknown) => log(`Toestand weergave: ${maskUrls(String(detail))}`))
+      .catch(() => log('Toestand weergave: onbekend (weergave reageert niet)'))
+      .finally(() => {
+        if (!win.isDestroyed()) wc.reload();
+      });
+  };
+
+  // Blijft het laden hangen (bijv. omdat een hulpproces steeds stopt)?
+  wc.on('did-start-loading', () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (!win.isDestroyed())
+        reloadBlank(`Kalender na ${LOAD_TIMEOUT_MS / 1000} s nog niet geladen`);
+    }, LOAD_TIMEOUT_MS);
+  });
+
   wc.on('did-fail-load', (_e, code, description, _url, isMainFrame) => {
     if (isMainFrame) log(`Kalenderweergave niet geladen: ${description} (${code})`);
   });
@@ -61,17 +91,7 @@ export function watchRenderer(win: BrowserWindow, log: (line: string) => void): 
             blankReloads = 0;
             return;
           }
-          if (blankReloads >= MAX_BLANK_RELOADS) {
-            log('Kalender blijft leeg na opnieuw laden; zie de meldingen hierboven');
-            return;
-          }
-          blankReloads++;
-          log(`Kalender na ${RENDER_CHECK_MS / 1000} s nog leeg; opnieuw laden (${blankReloads})`);
-          return wc
-            .executeJavaScript(BLANK_DIAGNOSIS)
-            .then((detail: unknown) => log(`Toestand weergave: ${maskUrls(String(detail))}`))
-            .catch(() => log('Toestand weergave: onbekend (weergave reageert niet)'))
-            .finally(() => wc.reload());
+          reloadBlank(`Kalender na ${RENDER_CHECK_MS / 1000} s nog leeg`);
         })
         .catch((error: unknown) => {
           log(

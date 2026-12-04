@@ -155,6 +155,12 @@ sudo reboot
   (bestand `~/.config/pi-planner/gpu-uit`) en start voortaan meteen zonder
   hardwareversnelling; de meldingen verdwijnen dan na de volgende start.
   Opnieuw proberen: `PI_PLANNER_GPU=on ~/pi-planner/deploy/start.sh &`.
+- **Wit scherm op een Pi 3**: Chromium-hulpprocessen (netwerkdienst, GPU-proces)
+  stoppen daar direct ("Network service crashed", code 5). De app draait op een
+  Pi 3 daarom de netwerkdienst in de app zelf en het GPU-proces zonder eigen
+  sandbox; de kalenderweergave blijft in de sandbox. Laadt de kalender toch
+  niet, dan herlaadt de app hem vanzelf (maximaal 3 keer) en staat de reden in
+  `app.log`. Testen met sandbox: `PI_PLANNER_HELPER_SANDBOX=on`.
 - **Draait de Pi de nieuwste versie?** Na "Pi Planner … gestart" in `app.log`
   staat de gebouwde versie (git-commit). Na `git pull` altijd
   `bash deploy/install.sh` draaien, anders blijft de oude versie staan.

@@ -8,6 +8,7 @@ import {
   isGles2OnlyPi,
   markerExists,
   markerPath,
+  relaxHelperSandbox,
   writeMarker,
 } from '../src/main/gpu';
 
@@ -100,5 +101,24 @@ describe('markering', () => {
     expect(readFileSync(markerPath(dir), 'utf8')).toMatch(/PI_PLANNER_GPU=on/);
     clearMarker(dir);
     expect(existsSync(markerPath(dir))).toBe(false);
+  });
+});
+
+describe('relaxHelperSandbox', () => {
+  const pi3 = {
+    env: {},
+    platform: 'linux',
+    arch: 'arm64',
+    model: 'Raspberry Pi 3 Model B Plus Rev 1.3',
+  };
+
+  it('alleen op een Pi 3 (en ouder)', () => {
+    expect(relaxHelperSandbox(pi3)).toBe(true);
+    expect(relaxHelperSandbox({ ...pi3, model: 'Raspberry Pi 5 Model B Rev 1.0' })).toBe(false);
+    expect(relaxHelperSandbox({ ...pi3, platform: 'darwin' })).toBe(false);
+  });
+
+  it('PI_PLANNER_HELPER_SANDBOX=on houdt de sandbox aan', () => {
+    expect(relaxHelperSandbox({ ...pi3, env: { PI_PLANNER_HELPER_SANDBOX: 'on' } })).toBe(false);
   });
 });

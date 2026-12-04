@@ -32,6 +32,20 @@ export function isGles2OnlyPi(model: string | undefined): boolean {
   return /^Raspberry Pi (Zero|[123]\b|Model |Compute Module [123]\b)/.test(model?.trim() ?? '');
 }
 
+/**
+ * Hulpprocessen van Chromium (netwerkdienst, GPU-proces) zonder eigen sandbox
+ * draaien? Op een Pi 3 (Trixie) stoppen die direct na de start (code 5: de
+ * sandbox blokkeert een systeemaanroep), waardoor de kalender nooit laadt.
+ * De kalenderweergave zelf blijft altijd in de sandbox.
+ * Uitzetten om te testen: PI_PLANNER_HELPER_SANDBOX=on.
+ */
+export function relaxHelperSandbox(
+  input: Pick<GpuInput, 'env' | 'platform' | 'arch' | 'model'>,
+): boolean {
+  if (input.env.PI_PLANNER_HELPER_SANDBOX === 'on') return false;
+  return input.platform === 'linux' && input.arch === 'arm64' && isGles2OnlyPi(input.model);
+}
+
 export interface GpuDecision {
   /** Zonder hardwareversnelling tekenen. */
   off: boolean;

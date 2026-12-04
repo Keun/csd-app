@@ -24,6 +24,13 @@ stop() {
 }
 trap stop TERM INT HUP
 
+# Electron-programma nog niet gedownload (Electron 45+ doet dat niet bij
+# npm ci)? Dan nu ophalen.
+if [ ! -e "$ELECTRON" ] && [ -f "$APP_DIR/node_modules/electron/install.js" ]; then
+  log "Electron-programma ontbreekt; downloaden"
+  node "$APP_DIR/node_modules/electron/install.js" >>"$LOG" 2>&1 || log "downloaden mislukt"
+fi
+
 for required in "$ELECTRON" "$APP_DIR/dist/main/index.js"; do
   if [ ! -e "$required" ]; then
     msg="app niet (goed) gebouwd: $required ontbreekt. Draai: bash $APP_DIR/deploy/install.sh"

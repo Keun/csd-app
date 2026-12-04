@@ -80,6 +80,10 @@ fi
 step "App installeren en bouwen (npm ci, npm run build)"
 cd "$APP_DIR"
 npm ci --no-audit --no-fund
+# Electron (vanaf versie 45) downloadt het programma niet meer tijdens npm ci,
+# maar pas bij het eerste gebruik. start.sh start het programma direct, dus
+# hier expliciet downloaden (voor deze Pi: linux-arm64).
+node "$APP_DIR/node_modules/electron/install.js"
 npm run build
 for required in "$APP_DIR/dist/main/index.js" "$APP_DIR/dist/renderer/index.html" \
   "$APP_DIR/node_modules/electron/dist/electron"; do

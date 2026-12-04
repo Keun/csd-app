@@ -425,7 +425,7 @@
 }
 
 .month-card__weeknr {
-  opacity: 0.75;
+  opacity: var(--opacity-muted);
 }
 
 /* Weeknummers op dezelfde hoogte als de dagnummers (die staan bovenaan de cel). */
@@ -508,7 +508,7 @@
 
 .dot--more {
   background: var(--color-text-secondary);
-  opacity: 0.6;
+  opacity: var(--opacity-muted);
 }
 
 .day__bars {
@@ -525,7 +525,7 @@
   bottom: calc(var(--lane) * (var(--size-bar) + 1px));
   height: var(--size-bar);
   background: var(--event-color);
-  opacity: 0.85;
+  opacity: var(--opacity-bar);
 }
 
 .bar--start {
@@ -541,7 +541,7 @@
 }
 
 .day--past .bar {
-  opacity: calc(var(--opacity-past) * 0.85);
+  opacity: calc(var(--opacity-past) * var(--opacity-bar));
 }
 
 /* ===== Maandweergave ==================================================== */
@@ -618,7 +618,7 @@
 
 .month-cell--outside .month-cell__events,
 .month-cell--past .month-cell__events {
-  opacity: 0.6;
+  opacity: var(--opacity-past);
 }
 
 .month-cell--today .month-cell__number {
@@ -653,13 +653,13 @@
 }
 
 .chip--allday {
-  background: color-mix(in srgb, var(--event-color) 22%, transparent);
+  background: color-mix(in srgb, var(--event-color) var(--chip-fill), transparent);
 }
 
 .chip--timed:hover,
 .chip--allday:hover {
   filter: brightness(0.96);
-  background: color-mix(in srgb, var(--event-color) 30%, transparent);
+  background: color-mix(in srgb, var(--event-color) var(--chip-fill-hover), transparent);
 }
 
 .chip__time {

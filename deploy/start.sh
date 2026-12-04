@@ -14,6 +14,8 @@ CONSOLE_LOG="$STATE_DIR/console.log"
 ELECTRON="$APP_DIR/node_modules/electron/dist/electron"
 
 mkdir -p "$STATE_DIR"
+# De app weet zo dat start.sh hem herstart (zie exit-code 75 hieronder).
+export PI_PLANNER_SUPERVISED=1
 log() { printf '%s start.sh: %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" >>"$LOG"; }
 
 child=""
@@ -59,6 +61,13 @@ while true; do
   if [ "$code" -eq 0 ]; then
     log "app gesloten (code 0): niet herstarten"
     break
+  fi
+
+  # 75 = de app meldt dat de GPU niet werkt: direct zonder hardwareversnelling.
+  if [ "$code" -eq 75 ]; then
+    export PI_PLANNER_GPU=off
+    log "GPU werkt niet: opnieuw starten zonder hardwareversnelling"
+    continue
   fi
 
   now=$(date +%s)

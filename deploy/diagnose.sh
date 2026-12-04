@@ -27,6 +27,18 @@ uname -m
 (. /etc/os-release && echo "$PRETTY_NAME")
 echo "gebruiker: $(id -un)  thuismap: $HOME"
 echo "project:   $APP_DIR"
+echo "model:     $(tr -d '\0' </proc/device-tree/model 2>/dev/null || echo onbekend)"
+echo "geheugen:  $(free -h 2>/dev/null | awk '/^Mem:/ {print $2}')"
+
+section "Grafisch"
+ls -la /dev/dri 2>&1
+echo "groepen: $(id -nG)"
+if command -v eglinfo >/dev/null; then
+  eglinfo -B 2>/dev/null | grep -iE 'platform|renderer|version' | head -n 20
+else
+  echo "(eglinfo niet geïnstalleerd: sudo apt install mesa-utils)"
+fi
+grep -hE 'Grafisch|GPU|hardwareversnelling|Venster' "$STATE_DIR/app.log" 2>/dev/null | tail -n 10
 
 section "Sessie (dit terminalvenster)"
 echo "XDG_SESSION_TYPE=${XDG_SESSION_TYPE:-}  XDG_CURRENT_DESKTOP=${XDG_CURRENT_DESKTOP:-}"

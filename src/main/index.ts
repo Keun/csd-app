@@ -40,7 +40,11 @@ app.commandLine.appendSwitch('no-default-browser-check');
 // failed", daarna "GPU process isn't usable"). Daarom ANGLE bovenop GLES.
 // Vangnet: PI_PLANNER_GPU=off (zet start.sh na herhaalde crashes) tekent
 // zonder hardwareversnelling.
-const gpuOff = process.env.PI_PLANNER_GPU === 'off';
+const gpuOff = process.env.PI_PLANNER_GPU === 'off' || argv.includes('--gpu-off');
+/** Exit-code voor start.sh: "opnieuw starten zonder hardwareversnelling". */
+const EXIT_GPU_FALLBACK = 75;
+/** Na zoveel mislukte GPU-processen geven we de GPU op. */
+const GPU_FAILURES_BEFORE_FALLBACK = 3;
 const piGraphics = process.platform === 'linux' && process.arch === 'arm64';
 if (gpuOff) {
   app.disableHardwareAcceleration();
@@ -256,7 +260,17 @@ function createWindow(): BrowserWindow {
   });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
 
-  win.once('ready-to-show', () => win.show());
+  // Normaal tonen zodra de eerste tekening klaar is. Komt dat signaal niet
+  // (bijv. als het GPU-proces steeds faalt), dan toch tonen na 8 s.
+  const showFallback = setTimeout(() => {
+    if (win.isDestroyed() || win.isVisible()) return;
+    log('Venster getoond zonder ready-to-show (tekenen traag of GPU-problemen)');
+    win.show();
+  }, 8000);
+  win.once('ready-to-show', () => {
+    clearTimeout(showFallback);
+    win.show();
+  });
 
   // Kalender vastgelopen? Opnieuw laden in plaats van een leeg scherm.
   win.webContents.on('render-process-gone', (_e, details) => {
@@ -332,9 +346,24 @@ app.whenReady().then(() => {
   }
 });
 
+// Faalt het GPU-proces steeds (de grafische chip kan geen OpenGL ES 3.0, zoals
+// op een Pi 3)? Dan opnieuw starten zonder hardwareversnelling: via start.sh
+// met een eigen exit-code, anders door de app zelf.
+let gpuFailures = 0;
 app.on('child-process-gone', (_event, details) => {
-  if (details.type === 'GPU')
-    log(`GPU-proces gestopt (${details.reason}, code ${details.exitCode})`);
+  if (details.type !== 'GPU') return;
+  log(`GPU-proces gestopt (${details.reason}, code ${details.exitCode})`);
+  if (gpuOff || details.reason === 'clean-exit') return;
+  gpuFailures++;
+  if (gpuFailures < GPU_FAILURES_BEFORE_FALLBACK) return;
+  log('GPU werkt niet: opnieuw starten zonder hardwareversnelling');
+  quitting = true;
+  if (process.env.PI_PLANNER_SUPERVISED === '1') {
+    app.exit(EXIT_GPU_FALLBACK);
+  } else {
+    app.relaunch({ args: [...process.argv.slice(1), '--gpu-off'] });
+    app.exit(0);
+  }
 });
 
 app.on('second-instance', () => {

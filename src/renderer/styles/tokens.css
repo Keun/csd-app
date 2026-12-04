@@ -39,6 +39,8 @@
 
   --size-button-height: 28px;
   --size-dialog-width: 520px;
+  --size-alert-width: 300px;
+  --size-alert-icon: 56px;
   --size-menubar: 32px;
   --size-segment-height: 24px;
   --size-icon-button: 28px;
@@ -62,6 +64,7 @@
 
   --shadow-float: 0 10px 30px rgba(0, 0, 0, 0.12);
   --glass-filter: blur(30px) saturate(180%);
+  --backdrop-blur: blur(12px);
 
   --ease: cubic-bezier(0.25, 0.1, 0.25, 1);
   --duration: 250ms;

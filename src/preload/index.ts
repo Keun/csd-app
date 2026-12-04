@@ -11,7 +11,7 @@ function subscribe<T>(channel: IpcEventChannel, listener: (value: T) => void): (
   return () => ipcRenderer.removeListener(channel, wrapped);
 }
 
-// Smalle, getypeerde brug. In fase 6 komen hier requestShutdown en quitApp bij.
+// Smalle, getypeerde brug: de renderer kan alleen deze vaste acties vragen.
 const api: PiPlannerApi = {
   getAppInfo: () => invoke('app:get-info'),
   getConfig: () => invoke('config:get'),
@@ -26,6 +26,9 @@ const api: PiPlannerApi = {
   reloadMiro: () => invoke('miro:reload'),
   getMiroState: () => invoke('miro:get-state'),
   onMiroState: (listener) => subscribe('miro:state', listener),
+  getMiroSnapshot: () => invoke('miro:snapshot'),
+  requestShutdown: () => invoke('power:shutdown'),
+  quitApp: () => invoke('app:quit'),
   onShortcut: (listener) => subscribe('app:shortcut', listener),
 };
 

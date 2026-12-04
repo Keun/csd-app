@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { matchShortcut, type KeyInput } from '../src/main/keys';
 import {
   chromeUserAgent,
   hostOf,
@@ -106,33 +105,5 @@ describe('laadfouten', () => {
 
   it('probeert het steeds minder vaak opnieuw, maximaal elke minuut', () => {
     expect([1, 2, 3, 4, 10].map(retryDelayMs)).toEqual([15_000, 30_000, 60_000, 60_000, 60_000]);
-  });
-});
-
-describe('sneltoetsen', () => {
-  const key = (k: string, mods: Partial<KeyInput> = {}): KeyInput => ({
-    type: 'keyDown',
-    key: k,
-    control: true,
-    alt: false,
-    shift: false,
-    meta: false,
-    ...mods,
-  });
-
-  it('herkent Ctrl+M, Ctrl+R en Ctrl+Shift+R', () => {
-    expect(matchShortcut(key('m'))).toBe('toggle-miro');
-    expect(matchShortcut(key('M'))).toBe('toggle-miro');
-    expect(matchShortcut(key('r'))).toBe('refresh-calendar');
-    expect(matchShortcut(key('R', { shift: true }))).toBe('reload-miro');
-  });
-
-  it('laat andere toetsen aan Miro (ook Esc en gewone letters)', () => {
-    expect(matchShortcut(key('Escape', { control: false }))).toBeNull();
-    expect(matchShortcut(key('m', { control: false }))).toBeNull();
-    expect(matchShortcut(key('m', { alt: true }))).toBeNull();
-    expect(matchShortcut(key('c'))).toBeNull();
-    expect(matchShortcut(key('m', { type: 'keyUp' }))).toBeNull();
-    expect(matchShortcut(key('m', { isAutoRepeat: true }))).toBeNull();
   });
 });

@@ -85,6 +85,28 @@ async function runScenarios(win: BrowserWindow, scenarios: Scenario[], dir: stri
  * Node-toegang is en dat de CSP actief is, maakt een schermafdruk en sluit af.
  * Alleen actief met de omgevingsvariabele PI_PLANNER_SMOKE (= pad voor de PNG).
  */
+/** Schermafdruk; mislukt dat (bijv. venster bedekt), dan alleen melden. */
+async function capture(wc: Electron.WebContents, path: string): Promise<void> {
+  try {
+    writeFileSync(path, (await wc.capturePage()).toPNG());
+    return;
+  } catch {
+    // Valt terug op het DevTools-protocol (werkt ook als het venster bedekt is).
+  }
+  const attached = wc.debugger.isAttached();
+  try {
+    if (!attached) wc.debugger.attach('1.3');
+    const shot = (await wc.debugger.sendCommand('Page.captureScreenshot', { format: 'png' })) as {
+      data: string;
+    };
+    writeFileSync(path, Buffer.from(shot.data, 'base64'));
+  } catch (e) {
+    process.stderr.write(`SMOKE schermafdruk mislukt: ${(e as Error).message}\n`);
+  } finally {
+    if (!attached && wc.debugger.isAttached()) wc.debugger.detach();
+  }
+}
+
 /**
  * Miro: wachten tot het bord geladen is (of faalt), plek controleren en in de
  * echte Miro-pagina proberen weg te navigeren en een extern venster te openen.
@@ -123,7 +145,7 @@ async function checkMiro(win: BrowserWindow, getMiro: () => MiroPanel | null, sh
   result.layoutShownAgain = miro.layoutInfo();
   if (state.state === 'ready') {
     await new Promise((r) => setTimeout(r, 3000));
-    writeFileSync(shotPath, (await wc.capturePage()).toPNG());
+    await capture(wc, shotPath);
     const before = wc.getURL();
     result.windowOpenBlocked = await wc.executeJavaScript(
       `window.open('https://example.org/', '_blank') === null`,
@@ -133,6 +155,56 @@ async function checkMiro(win: BrowserWindow, getMiro: () => MiroPanel | null, sh
     result.navigationBlocked = wc.getURL() === before;
   }
   return result;
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Afsluitvenster: echte toetsaanslagen (sendInputEvent) naar Miro en de
+ * kalender, zodat before-input-event meedoet. Alleen met DRY_RUN=1.
+ */
+async function checkShutdown(win: BrowserWindow, getMiro: () => MiroPanel | null, dir: string) {
+  const wc = win.webContents;
+  const miroWc = getMiro()?.webContents ?? null;
+  const press = async (target: Electron.WebContents, keyCode: string, modifiers: string[] = []) => {
+    const mods = modifiers as Electron.KeyboardInputEvent['modifiers'];
+    target.sendInputEvent({ type: 'keyDown', keyCode, modifiers: mods });
+    target.sendInputEvent({ type: 'keyUp', keyCode, modifiers: mods });
+    await sleep(450);
+  };
+  const dialog = () =>
+    wc.executeJavaScript(`(() => {
+      const d = document.querySelector('.dialog-backdrop:not(.is-closing) .dialog');
+      return d ? { title: d.querySelector('.dialog__title').textContent, focused: document.activeElement?.textContent ?? null,
+        buttons: [...d.querySelectorAll('button')].map((b) => b.textContent) } : null;
+    })()`) as Promise<unknown>;
+  const miroLayout = () => getMiro()?.layoutInfo().visible ?? null;
+  const out: Record<string, unknown> = { dryRun: process.env.DRY_RUN === '1' };
+  if (process.env.DRY_RUN !== '1') return out;
+
+  // 1. Esc in Miro: geen venster, Miro blijft staan.
+  if (miroWc) {
+    miroWc.focus();
+    await press(miroWc, 'Escape');
+    out.escInMiro = { dialog: await dialog(), miroVisible: miroLayout() };
+    // 2. Ctrl+Alt+Q met focus in Miro.
+    await press(miroWc, 'Q', ['control', 'alt']);
+    out.fromMiro = { dialog: await dialog(), miroVisible: miroLayout() };
+    await capture(wc, join(dir, 'shutdown-dialog.png'));
+    // 3. Esc sluit het venster; Miro komt terug.
+    await press(wc, 'Escape');
+    await sleep(300);
+    out.afterEsc = { dialog: await dialog(), miroVisible: miroLayout() };
+  }
+  // 4. Ctrl+Alt+Q in de kalender, dan Enter = Zet uit (proefmodus).
+  wc.focus();
+  await press(wc, 'Q', ['control', 'alt']);
+  out.fromCalendar = await dialog();
+  await press(wc, 'Return');
+  out.afterEnter = await dialog();
+  await sleep(2800);
+  out.afterDryRun = await dialog();
+  return out;
 }
 
 export async function runSmokeChecks(
@@ -200,6 +272,8 @@ export async function runSmokeChecks(
   stage('agenda klaar');
   const miro = await checkMiro(win, getMiro, screenshotPath.replace(/\.png$/, '-miro.png'));
   stage('miro klaar');
+  const shutdown = await checkShutdown(win, getMiro, process.env.PI_PLANNER_SMOKE_DIR ?? '.');
+  stage('afsluiten klaar');
 
   const scenariosJson = process.env.PI_PLANNER_SMOKE_SCENARIOS;
   const scenarios = scenariosJson
@@ -215,7 +289,21 @@ export async function runSmokeChecks(
   writeFileSync(screenshotPath, image.toPNG());
 
   process.stdout.write(
-    `SMOKE_RESULT ${JSON.stringify({ ...(result as object), calendar, miro, scenarios, window: { width, height } })}\n`,
+    `SMOKE_RESULT ${JSON.stringify({ ...(result as object), calendar, miro, shutdown, scenarios, window: { width, height } })}\n`,
   );
+  if (process.env.PI_PLANNER_SMOKE_QUIT === '1') {
+    // "Sluit app" via de echte knop; het proces moet met code 0 eindigen.
+    await win.webContents.executeJavaScript(
+      `document.querySelector('.icon-button[aria-label="Uitzetten"]').click(); true`,
+    );
+    await sleep(800);
+    await win.webContents.executeJavaScript(
+      `[...document.querySelectorAll('.dialog button')].find((b) => b.textContent === 'Sluit app').click(); true`,
+    );
+    await sleep(5000);
+    process.stderr.write('SMOKE: app is niet gesloten\n');
+    app.exit(3);
+    return;
+  }
   app.exit(0);
 }

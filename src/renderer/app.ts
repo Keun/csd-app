@@ -3,6 +3,7 @@ import type { CalendarEvent, PublicConfig, SyncStatus } from '../shared/types';
 import { openSheet, type SheetContent } from './components/event-sheet';
 import { createMenubar, type ViewName } from './components/menubar';
 import { createMiroPanel } from './components/miro-panel';
+import { openShutdownDialog, setOverlayHooks } from './components/shutdown-dialog';
 import { fitMonthCells, renderMonthView } from './components/month-view';
 import { renderUpcomingList } from './components/upcoming-list';
 import { renderYearView } from './components/year-view';
@@ -57,6 +58,7 @@ export function mountApp(root: HTMLElement, config: PublicConfig): () => void {
     },
     onToggleMiro: () => toggleMiro(),
     onReloadMiro: () => void api.reloadMiro(),
+    onPower: () => void openShutdownDialog(),
   });
 
   const title = h('h1', { class: 'planner__title' });
@@ -235,10 +237,12 @@ export function mountApp(root: HTMLElement, config: PublicConfig): () => void {
   // Tijdens de overgang (300 ms) staat het bord even weg: een view per frame
   // verschuiven hapert op de Pi. Daarna komt het precies over het kader terug.
   let miroAnimating = false;
+  /** Afsluitvenster open: Miro staat dan even weg (de view ligt anders erboven). */
+  let overlayOpen = false;
   let miroAnimationTimer: ReturnType<typeof setTimeout> | null = null;
 
   function syncMiroBounds(): void {
-    const bounds = state.miroVisible && !miroAnimating ? miro.bounds() : null;
+    const bounds = state.miroVisible && !miroAnimating && !overlayOpen ? miro.bounds() : null;
     void api.setMiroBounds(bounds);
   }
 
@@ -279,6 +283,20 @@ export function mountApp(root: HTMLElement, config: PublicConfig): () => void {
     void api.setMiroBounds(null);
   });
 
+  cleanups.push(
+    setOverlayHooks({
+      beforeOpen: async () => {
+        miro.setSnapshot(state.miroVisible ? await api.getMiroSnapshot() : null);
+        overlayOpen = true;
+        await api.setMiroBounds(null);
+      },
+      afterClose: () => {
+        overlayOpen = false;
+        syncMiroBounds();
+        miro.setSnapshot(null);
+      },
+    }),
+  );
   cleanups.push(api.onMiroState((s) => miro.setState(s)));
   void api.getMiroState().then((s) => miro.setState(s));
   cleanups.push(

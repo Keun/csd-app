@@ -96,7 +96,17 @@ export interface AppInfo {
 }
 
 /** Sneltoetsen die het hoofdproces afvangt (ook als Miro de focus heeft). */
-export type AppShortcut = 'toggle-miro' | 'reload-miro' | 'refresh-calendar';
+export type AppShortcut =
+  | 'toggle-miro'
+  | 'reload-miro'
+  | 'refresh-calendar'
+  | 'shutdown-dialog'
+  | 'devtools'
+  /** Afgevangen en genegeerd (Alt+F4, Ctrl+W in kioskmodus; ingedrukt houden). */
+  | 'blocked';
+
+/** Uitkomst van "Zet uit". */
+export type PowerResult = { ok: true; dryRun: boolean } | { ok: false; message: string };
 
 /** Toestand van het Miro-paneel. */
 export type MiroState =

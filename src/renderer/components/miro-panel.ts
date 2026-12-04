@@ -12,7 +12,11 @@ export interface MiroPanelHandlers {
 
 export function createMiroPanel(handlers: MiroPanelHandlers) {
   const content = h('div', { class: 'miro-status' });
-  const frame = h('div', { class: 'miro-frame' }, content);
+  // Momentopname van het bord, alleen zichtbaar als de echte view even weg is
+  // (achter het afsluitvenster), zodat de vervaagde achtergrond klopt.
+  const snapshot = h('img', { class: 'miro-snapshot', attrs: { alt: '' } });
+  snapshot.hidden = true;
+  const frame = h('div', { class: 'miro-frame' }, content, snapshot);
   const el = h('aside', { class: 'miro-slot', attrs: { 'aria-label': 'Miro-bord' } }, frame);
 
   function setState(state: MiroState | null): void {
@@ -63,6 +67,12 @@ export function createMiroPanel(handlers: MiroPanelHandlers) {
     };
   }
 
+  function setSnapshot(url: string | null): void {
+    if (url) snapshot.src = url;
+    else snapshot.removeAttribute('src');
+    snapshot.hidden = !url;
+  }
+
   setState(null);
-  return { el, frame, setState, bounds };
+  return { el, frame, setState, bounds, setSnapshot };
 }

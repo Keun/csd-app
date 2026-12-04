@@ -15,6 +15,7 @@ export interface MenubarHandlers {
   onView(view: ViewName): void;
   onToggleMiro(): void;
   onReloadMiro(): void;
+  onPower(): void;
 }
 
 export interface MenubarState {
@@ -79,12 +80,22 @@ export function createMenubar(fmt: Formatters, handlers: MenubarHandlers) {
 
   const clock = h('span', { class: 'menubar__clock' });
 
+  const powerButton = h(
+    'button',
+    {
+      class: 'icon-button',
+      attrs: { type: 'button', title: 'Uitzetten…', 'aria-label': 'Uitzetten' },
+    },
+    icon('power', 16),
+  );
+  powerButton.addEventListener('click', handlers.onPower);
+
   const el = h(
     'header',
     { class: 'menubar glass' },
     h('div', { class: 'menubar__left' }, h('span', { class: 'menubar__app' }, 'Pi Planner'), week),
     h('div', { class: 'menubar__center' }, segmented),
-    h('div', { class: 'menubar__right' }, status, reloadButton, miroButton, clock),
+    h('div', { class: 'menubar__right' }, status, reloadButton, miroButton, clock, powerButton),
   );
 
   /** "14:05" vandaag, anders "2 dec 08:47". */

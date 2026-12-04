@@ -5,6 +5,7 @@ import { resolveTheme } from '../shared/theme';
 import type { ConfigState } from '../shared/types';
 import { mountApp } from './app';
 import { renderConfigError } from './components/config-error';
+import { openShutdownDialog } from './components/shutdown-dialog';
 
 const root = document.getElementById('app') as HTMLElement;
 
@@ -30,5 +31,9 @@ function render(state: ConfigState): void {
   unmount = mountApp(root, state.config);
 }
 
+// Het afsluitvenster werkt altijd, ook op het foutscherm van de config.
+window.piPlanner.onShortcut((shortcut) => {
+  if (shortcut === 'shutdown-dialog') void openShutdownDialog();
+});
 window.piPlanner.onConfigChanged(render);
 void window.piPlanner.getConfig().then(render);

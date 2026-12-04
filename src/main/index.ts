@@ -6,6 +6,7 @@ import {
   powerMonitor,
   powerSaveBlocker,
   session,
+  type WebContents,
 } from 'electron';
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -16,7 +17,9 @@ import { combineSources, type AgendaSource } from './agenda';
 import { CalendarService, fetchIcs, fileCache } from './calendar';
 import { ExcelAgendaService, nodeExcelDeps } from './excel-agenda';
 import { ensureConfigFile, loadConfigFile, toPublicConfig } from './config';
+import { parseShortcut } from '../shared/shortcut';
 import { matchShortcut } from './keys';
+import { isDryRun, powerOff, runCommand } from './power';
 import { MiroPanel } from './miro';
 import { runSmokeChecks } from './smoke';
 
@@ -44,6 +47,10 @@ let config: Config | null = null;
 let configState: ConfigState;
 let calendar: AgendaSource | null = null;
 let miro: MiroPanel | null = null;
+/** Alleen via "Sluit app" of uitzetten mag het venster dicht (kioskmodus). */
+let quitting = false;
+const dryRun = isDryRun(process.env, isDev, process.platform);
+const DEFAULT_SHUTDOWN = parseShortcut('Control+Alt+Q');
 
 function handle(channel: IpcInvokeChannel, fn: (...args: unknown[]) => unknown): void {
   ipcMain.handle(channel, (_event, ...args: unknown[]) => fn(...args));
@@ -111,18 +118,40 @@ function syncMiro(): void {
   miro.start();
 }
 
-function runShortcut(shortcut: AppShortcut): void {
-  if (shortcut === 'reload-miro') miro?.reload();
-  else if (shortcut === 'refresh-calendar') void calendar?.syncNow();
-  else send('app:shortcut', shortcut); // Miro tonen/verbergen: de renderer regelt de lay-out
+function runShortcut(shortcut: AppShortcut, source: WebContents): void {
+  switch (shortcut) {
+    case 'reload-miro':
+      miro?.reload();
+      return;
+    case 'refresh-calendar':
+      void calendar?.syncNow();
+      return;
+    case 'devtools':
+      if (source.isDevToolsOpened()) source.closeDevTools();
+      else source.openDevTools({ mode: 'detach' });
+      return;
+    case 'shutdown-dialog':
+      // De dialoog staat in de kalender: focus daarheen (ook als Miro hem had).
+      mainWindow?.webContents.focus();
+      send('app:shortcut', shortcut);
+      return;
+    case 'toggle-miro':
+      send('app:shortcut', shortcut); // de renderer regelt de lay-out
+      return;
+    case 'blocked':
+      return;
+  }
 }
 
 /** Sneltoetsen van de app, zowel in de kalender als in Miro. */
-function onBeforeInput(event: Electron.Event, input: Electron.Input): void {
-  const shortcut = matchShortcut(input);
+function onBeforeInput(event: Electron.Event, input: Electron.Input, source: WebContents): void {
+  const fallback = DEFAULT_SHUTDOWN.ok ? DEFAULT_SHUTDOWN.shortcut : null;
+  const shutdown = config?.shutdownShortcut ?? fallback;
+  if (!shutdown) return;
+  const shortcut = matchShortcut(input, { shutdown, isDev, kiosk: !windowed });
   if (!shortcut) return;
   event.preventDefault();
-  runShortcut(shortcut);
+  runShortcut(shortcut, source);
 }
 
 function isYear(v: unknown): v is number {
@@ -195,7 +224,13 @@ function createWindow(): BrowserWindow {
 
   // De kalender-UI navigeert nooit weg en opent geen eigen vensters.
   win.webContents.on('will-navigate', (event) => event.preventDefault());
-  win.webContents.on('before-input-event', onBeforeInput);
+  win.webContents.on('before-input-event', (event, input) =>
+    onBeforeInput(event, input, win.webContents),
+  );
+  // Kioskmodus: Alt+F4 van de compositor e.d. sluiten het venster niet.
+  win.on('close', (event) => {
+    if (!windowed && !quitting) event.preventDefault();
+  });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
 
   win.once('ready-to-show', () => win.show());
@@ -241,6 +276,14 @@ app.whenReady().then(() => {
   handle('miro:set-bounds', (bounds) => miro?.setBounds(bounds));
   handle('miro:reload', () => miro?.reload());
   handle('miro:get-state', () => miro?.getState() ?? null);
+  handle('miro:snapshot', () => miro?.snapshot() ?? null);
+  handle('power:shutdown', () => powerOff({ run: runCommand, log, dryRun }));
+  handle('app:quit', () => {
+    log('"Sluit app" gekozen');
+    quitting = true;
+    calendar?.stop();
+    app.exit(0);
+  });
 
   startCalendar();
   // Na sluimerstand kunnen timers stil hebben gestaan.

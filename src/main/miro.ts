@@ -32,7 +32,7 @@ export interface MiroOptions {
   backgroundColor: string;
   onState(state: MiroState): void;
   /** Toetsen die ook in Miro moeten werken (sneltoetsen van de app). */
-  onBeforeInput(event: Electron.Event, input: Electron.Input): void;
+  onBeforeInput(event: Electron.Event, input: Electron.Input, source: WebContents): void;
   log(message: string): void;
 }
 
@@ -79,6 +79,25 @@ export class MiroPanel {
 
   getState(): MiroState {
     return this.state;
+  }
+
+  /**
+   * Momentopname van het bord als JPEG-data-URL, zodat het afsluitvenster de
+   * vervaagde achtergrond kan tonen terwijl de echte view even weg is.
+   */
+  async snapshot(): Promise<string | null> {
+    const wc = this.view?.webContents;
+    if (!wc || this.state.state !== 'ready' || !this.bounds || !this.view?.getVisible()) {
+      return null;
+    }
+    try {
+      const image = await wc.capturePage();
+      return image.isEmpty()
+        ? null
+        : `data:image/jpeg;base64,${image.toJPEG(70).toString('base64')}`;
+    } catch {
+      return null;
+    }
   }
 
   /** Voor de rookproef: waar de view staat en of hij zichtbaar is. */
@@ -193,7 +212,7 @@ export class MiroPanel {
   }
 
   private attach(wc: WebContents): void {
-    wc.on('before-input-event', (event, input) => this.options.onBeforeInput(event, input));
+    wc.on('before-input-event', (event, input) => this.options.onBeforeInput(event, input, wc));
 
     wc.on('did-start-navigation', (details) => {
       if (details.isMainFrame && !details.isSameDocument) this.failed = false;

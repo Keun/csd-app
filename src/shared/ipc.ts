@@ -5,6 +5,7 @@ import type {
   ConfigState,
   MiroBounds,
   MiroState,
+  PowerResult,
   SyncStatus,
 } from './types';
 
@@ -22,7 +23,10 @@ export type IpcInvokeChannel =
   | 'calendar:refresh'
   | 'miro:set-bounds'
   | 'miro:reload'
-  | 'miro:get-state';
+  | 'miro:get-state'
+  | 'miro:snapshot'
+  | 'power:shutdown'
+  | 'app:quit';
 export type IpcEventChannel =
   | 'config:changed'
   | 'calendar:events-updated'
@@ -51,6 +55,12 @@ export interface PiPlannerApi {
   reloadMiro(): Promise<void>;
   getMiroState(): Promise<MiroState | null>;
   onMiroState(listener: (state: MiroState) => void): () => void;
+  /** Momentopname van Miro (data-URL) voor achter het afsluitvenster, of null. */
+  getMiroSnapshot(): Promise<string | null>;
+  /** "Zet uit": het hoofdproces zet de Pi uit (in proefmodus alleen loggen). */
+  requestShutdown(): Promise<PowerResult>;
+  /** "Sluit app": app sluiten met exit-code 0 (naar het bureaublad). */
+  quitApp(): Promise<void>;
   /** Sneltoetsen die het hoofdproces afvangt, ook als Miro de focus heeft. */
   onShortcut(listener: (shortcut: AppShortcut) => void): () => void;
 }

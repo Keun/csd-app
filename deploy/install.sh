@@ -59,6 +59,15 @@ if ! command -v labwc >/dev/null && ! command -v wayfire >/dev/null && ! command
   fail "Geen bureaublad gevonden. Installeer Raspberry Pi OS met desktop."
 fi
 info "$os_name, $arch, bureaublad aanwezig."
+model="$(tr -d '\0' </proc/device-tree/model 2>/dev/null || echo onbekend)"
+info "Model: $model"
+case "$model" in
+  "Raspberry Pi 4"* | "Raspberry Pi 5"* | "Raspberry Pi 400"* | "Raspberry Pi 500"*) ;;
+  *)
+    warn "Op dit model werkt de app zonder hardwareversnelling (de grafische chip kan geen OpenGL ES 3.0)."
+    warn "De kalender werkt, maar Miro wordt traag. Aanbevolen: Raspberry Pi 4 of 5."
+    ;;
+esac
 sudo -v || fail "sudo is nodig voor de installatie."
 
 # --- 2. Node.js en git -------------------------------------------------------

@@ -20,6 +20,16 @@ export interface GpuInput {
   platform: string;
   arch: string;
   markerExists: boolean;
+  /** Inhoud van /proc/device-tree/model, bijv. "Raspberry Pi 3 Model B Plus Rev 1.3". */
+  model?: string;
+}
+
+/**
+ * Pi's met de VideoCore IV-chip (Pi 1, 2, 3, Zero, Compute Module 1–3): alleen
+ * OpenGL ES 2.0, dus nooit hardwareversnelling in Electron.
+ */
+export function isGles2OnlyPi(model: string | undefined): boolean {
+  return /^Raspberry Pi (Zero|[123]\b|Model |Compute Module [123]\b)/.test(model?.trim() ?? '');
 }
 
 export interface GpuDecision {
@@ -42,6 +52,15 @@ export function decideGpu(input: GpuInput): GpuDecision {
     return {
       off: true,
       reason: 'zonder hardwareversnelling (PI_PLANNER_GPU=off)',
+      angleGles: false,
+      clearMarker: false,
+      rememberFailures: false,
+    };
+  }
+  if (setting !== 'on' && pi && isGles2OnlyPi(input.model)) {
+    return {
+      off: true,
+      reason: `zonder hardwareversnelling (${input.model?.trim()}: de grafische chip kan geen OpenGL ES 3.0)`,
       angleGles: false,
       clearMarker: false,
       rememberFailures: false,

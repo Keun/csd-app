@@ -40,6 +40,15 @@ if (process.env.PI_PLANNER_USER_DATA) {
   app.setPath('userData', resolve(process.env.PI_PLANNER_USER_DATA));
 }
 
+/** Model van de Raspberry Pi (leeg op andere computers). */
+function piModel(): string {
+  try {
+    return readFileSync('/proc/device-tree/model', 'utf8').replace(/\0/g, '').trim();
+  } catch {
+    return '';
+  }
+}
+
 // Grafisch (zie gpu.ts). Op de Pi ANGLE op OpenGL ES; werkte de GPU eerder
 // niet, dan meteen zonder hardwareversnelling (geen foutmeldingen bij elke start).
 const gpu = decideGpu({
@@ -48,6 +57,7 @@ const gpu = decideGpu({
   platform: process.platform,
   arch: process.arch,
   markerExists: markerExists(app.getPath('userData')),
+  model: piModel(),
 });
 if (gpu.clearMarker) clearMarker(app.getPath('userData'));
 if (gpu.off) {
